@@ -34,13 +34,13 @@ export async function cargarEnvLocal() {
   }
 }
 
-/* F22: solo toca GEMINI_PSID/PSIDTS; si cambian, la sesión del worker queda
- * obsoleta: se descarta en cuanto no haya trabajo en vuelo para que el siguiente
- * login use las nuevas. Sin reiniciar nada. */
+/* F22: toca GEMINI_PSID/PSIDTS (y GEMINI_OSID desde 30AA-20); si cambian, la
+ * sesión del worker queda obsoleta: se descarta en cuanto no haya trabajo en
+ * vuelo para que el siguiente login use las nuevas. Sin reiniciar nada. */
 async function recargarCredenciales() {
   const mapa = await leerMapaEnv();
   let cambio = false;
-  for (const k of ['GEMINI_PSID', 'GEMINI_PSIDTS']) {
+  for (const k of ['GEMINI_PSID', 'GEMINI_PSIDTS', 'GEMINI_OSID']) {
     const nuevo = mapa.get(k) ?? '';
     if (nuevo && nuevo !== (process.env[k] ?? '')) {
       process.env[k] = nuevo;

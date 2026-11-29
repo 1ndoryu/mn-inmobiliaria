@@ -13,7 +13,8 @@
  *
  * Los valores nunca se imprimen: solo su longitud. Códigos de salida:
  * 0 = OK, 2 = sin puerto debug, 3 = hay que iniciar sesión a mano,
- * 4 = no se encontraron las cookies (¿cuenta equivocada?).
+ * 4 = no se encontraron las cookies o ninguna sesión sirve (¿cuenta equivocada?),
+ * 5 = no se pudo validar la sesión (sin python o tardó): no se escribe nada.
  *
  * F26: ese Chrome tiene varios perfiles y el primero con PSID puede estar
  * degradado (texto OK, imágenes rechazadas). Por eso cada candidata se valida
@@ -59,30 +60,25 @@ async function hayPuertoDebug() {
   }
 }
 
-async function actualizarEnvLocal(psid, psidts) {
+async function actualizarEnvLocal(psid, psidts, osid) {
   let texto = '';
   try {
     texto = await readFile(ENV_PATH, 'utf8');
   } catch {
-    // No existe: se crea con las dos claves.
+    // No existe: se crea con las tres claves.
   }
-  const lineas = texto.split('\n');
-  let vistoPsid = false;
-  let vistoPsidts = false;
-  const nuevas = lineas.map((l) => {
+  const claves = { GEMINI_PSID: psid, GEMINI_PSIDTS: psidts, GEMINI_OSID: osid };
+  const vistas = new Set();
+  const nuevas = texto.split('\n').map((l) => {
     const t = l.trim();
-    if (t.startsWith('GEMINI_PSID=')) {
-      vistoPsid = true;
-      return 'GEMINI_PSID=' + psid;
-    }
-    if (t.startsWith('GEMINI_PSIDTS=')) {
-      vistoPsidts = true;
-      return 'GEMINI_PSIDTS=' + psidts;
-    }
-    return l;
+    const clave = Object.keys(claves).find((k) => t.startsWith(`${k}=`));
+    if (!clave) return l;
+    vistas.add(clave);
+    return `${clave}=${claves[clave]}`;
   });
-  if (!vistoPsid) nuevas.push('GEMINI_PSID=' + psid);
-  if (!vistoPsidts) nuevas.push('GEMINI_PSIDTS=' + psidts);
+  for (const [clave, valor] of Object.entries(claves)) {
+    if (!vistas.has(clave) && valor) nuevas.push(`${clave}=${valor}`);
+  }
   await writeFile(ENV_PATH, nuevas.join('\n').replace(/\n{3,}/g, '\n\n'), 'utf8');
 }
 
@@ -120,7 +116,11 @@ try {
       if (!psid) continue;
       const psidts = cs.find((x) => x.name === '__Secure-1PSIDTS')?.value
         ?? cs.find((x) => x.name === '__Secure-3PSIDTS')?.value ?? '';
-      lista.push({ indice: i, psid, psidts });
+      // 30AA-20: sin la OSID host-only de gemini.google.com, Google sirve la
+      // página de invitado aunque PSID/PSIDTS sean buenas, y el RPC da 400.
+      const osid = cs.find((x) => x.name === '__Secure-OSID')?.value
+        ?? cs.find((x) => x.name === 'OSID')?.value ?? '';
+      lista.push({ indice: i, psid, psidts, osid });
     }
     return lista;
   }
@@ -133,6 +133,10 @@ try {
       'async def main():',
       '    from gemini_webapi import GeminiClient',
       '    c = GeminiClient(os.environ.get("CAND_PSID", ""), os.environ.get("CAND_PSIDTS", "") or None)',
+      '    osid = os.environ.get("CAND_OSID", "")',
+      '    # 30AA-20: sin la OSID de gemini.google.com la sesión sale de invitado.',
+      '    if osid:',
+      '        c.cookies.set("__Secure-OSID", osid, domain="gemini.google.com", path="/", secure=True)',
       '    try:',
       '        await c.init(timeout=30, auto_refresh=False)',
       '        print(c.account_status.name)',
@@ -149,7 +153,7 @@ try {
       let hijo = null;
       try {
         hijo = spawn(python, ['-c', comprobacion], {
-          env: { ...process.env, CAND_PSID: cand.psid, CAND_PSIDTS: cand.psidts },
+          env: { ...process.env, CAND_PSID: cand.psid, CAND_PSIDTS: cand.psidts, CAND_OSID: cand.osid },
           stdio: ['ignore', 'pipe', 'ignore'],
         });
       } catch {
@@ -222,10 +226,15 @@ try {
       break;
     }
   }
-  if (!elegida && !verificada) {
-    // Sin validador no se puede distinguir: se conserva el comportamiento
-    // anterior (primera candidata) avisando de que va sin verificar.
-    elegida = cands[0];
+  if (!verificada) {
+    // 30AA-20: sin validador no se distingue una sesión buena de una de
+    // invitado, y escribir «a ciegas» es lo que hacía que el pase dijera que
+    // había renovado y luego recibiera UNAUTHENTICATED. Mejor no escribir.
+    console.error(
+      'No pude validar la sesión (falta python o tardó más de 90 s): NO se toca .env.local. ' +
+        'Comprueba que `python` funciona en este equipo y reintenta.',
+    );
+    process.exit(5);
   }
   if (!elegida) {
     console.error(
@@ -234,9 +243,9 @@ try {
     );
     process.exit(4);
   }
-  await actualizarEnvLocal(elegida.psid, elegida.psidts);
+  await actualizarEnvLocal(elegida.psid, elegida.psidts, elegida.osid);
   console.log(
-    `OK: .env.local actualizado desde el perfil horacio (${PERFIL_ESPERADO}, contexto ${elegida.indice} de ${contextos.length} CDP, estado ${verificada ? 'AVAILABLE' : 'sin-verificar'}, PSID ${elegida.psid.length} chars${elegida.psidts ? `, PSIDTS ${elegida.psidts.length} chars` : ', sin PSIDTS (opcional)'}). El backend las recarga solo.`,
+    `OK: .env.local actualizado desde el perfil dedicado (${PERFIL_ESPERADO}, contexto ${elegida.indice} de ${contextos.length} CDP, estado AVAILABLE, PSID ${elegida.psid.length} chars${elegida.psidts ? `, PSIDTS ${elegida.psidts.length} chars` : ', sin PSIDTS (opcional)'}${elegida.osid ? `, OSID ${elegida.osid.length} chars` : ', SIN OSID: la sesión saldrá de invitado'}). El backend las recarga solo.`,
   );
 } catch (e) {
   console.error(`Fallo: ${e instanceof Error ? e.message : e}`);
