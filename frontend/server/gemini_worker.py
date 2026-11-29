@@ -111,9 +111,16 @@ async def _iniciar_sesion():
 
     psid = os.getenv("GEMINI_PSID", "")
     psidts = os.getenv("GEMINI_PSIDTS", "") or None
+    osid = os.getenv("GEMINI_OSID", "")
     if not psid:
         raise RuntimeError("Falta GEMINI_PSID en el entorno del backend.")
     client = GeminiClient(psid, psidts)
+    # 30AA-20: sin `__Secure-OSID` (host-only de gemini.google.com) Google sirve
+    # la página de invitado aunque PSID y PSIDTS sean válidas: batchexecute
+    # responde 400 y el login sale UNAUTHENTICATED. El constructor no acepta
+    # cookies de dominio propio, así que se añade al jar antes de iniciar.
+    if osid:
+        client.cookies.set("__Secure-OSID", osid, domain="gemini.google.com", path="/", secure=True)
     await client.init(timeout=30, auto_close=False, close_delay=300, auto_refresh=True)
     return client
 
