@@ -21,6 +21,12 @@
   2026-11-18) y el modal tiene su pestaña «Originales». Hecho cuando las 26 estén publicadas en
   Marketplace con su `marketplace_id` pegado (hoy `faltan_avisos` las da todas por pendientes) y
   el escritorio las deje en `version 0/publicados`.
+- [ ] `30AA-20` — **La sesión de Gemini se renueva con la cookie que falta (`__Secure-OSID`).** Con
+  solo `__Secure-1PSID`+`__Secure-1PSIDTS` Google sirve la página de invitado y `batchexecute`
+  devuelve 400, así que el pase de variantes nunca se autorrepara y pide pasos a mano. Hecho cuando
+  `renovar-cookies.mjs` extraiga y **valide** la `__Secure-OSID` (host-only de
+  `gemini.google.com`), el worker la pase al cliente, y el pase completo (`pase.py`) renueve solo,
+  genere una foto y cierre sin instrucciones para ella.
 - [ ] `30AA-16` — **Lote continuo de variantes hasta la v5 en todos los inmuebles.** Pase cada dos
   horas (`pase.py`, tarea programada `variantes-mn-cada-2h`) que renueva cookies de Gemini si
   hacen falta y genera solo las variantes que faltan, con el tope de 140/día. Hecho cuando los 26
