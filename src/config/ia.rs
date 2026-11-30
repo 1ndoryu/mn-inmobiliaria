@@ -1,8 +1,8 @@
 /* [16AA-9 F2] Un solo sitio para lo que decide la IA en MN: los nombres de
  * modelo y el prompt del motor conversacional (web y WhatsApp).
  *
- * El modelo de OpenCode Go es `MODELO_OPENCODE` ([28AE-2]): el default del
- * crate `glory-agent` (`ProviderConfig::opencode_go`) se pisa asignando
+ * El modelo de OpenCode Go lo decide `OPENCODE_GO_MODEL` ([28AE-2]): el default
+ * del crate `glory-agent` (`ProviderConfig::opencode_go`) se pisa asignando
  * `config.model` justo despues de construir el proveedor, en los sitios que lo
  * construyen (`handlers/chat.rs`, `handlers/ia/ia_proveedores.rs` y
  * `handlers/ia/ia_borrador.rs`).
@@ -23,16 +23,24 @@ pub const MODELO_STT: &str = "whisper-large-v3-turbo";
 /// `GloryAPI` elige su modelo: se le manda `auto`.
 pub const MODELO_GLORYAPI: &str = "auto";
 
-/// Modelo de `OpenCode` Go para TODO el texto de MN (chat, fichas, borrador):
-/// `DeepSeek` Flash [28AE-2]. Se asigna a `config.model` en cada sitio que
-/// construye el proveedor; el panel muestra esta misma constante.
-pub const MODELO_OPENCODE: &str = "deepseek-v4.1-flash";
+/// Modelo de `OpenCode` Go para TODO el texto de MN (chat, fichas, borrador).
+/// Se decide en `.env` con `OPENCODE_GO_MODEL`: por defecto `hy4-flash`
+/// (2026-11-30, más barato en la cuota Go); para volver al anterior basta
+/// poner `OPENCODE_GO_MODEL=deepseek-v4.1-flash`. Se asigna a `config.model`
+/// en cada sitio que construye el proveedor; el panel muestra este mismo valor.
+pub fn modelo_opencode() -> String {
+    let elegido = std::env::var("OPENCODE_GO_MODEL")
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    if elegido.is_empty() { "hy4-flash".to_string() } else { elegido }
+}
 
 /// `OpenCode` Go con el modelo de MN: único sitio que pisa el default del crate
 /// (`muse-spark…`), para que ningún camino se quede con el modelo viejo.
 pub fn opencode_go(key: impl Into<String>) -> glory_agent::providers::ProviderConfig {
     let mut config = glory_agent::providers::ProviderConfig::opencode_go(key.into());
-    config.model = MODELO_OPENCODE.to_string();
+    config.model = modelo_opencode();
     config
 }
 
@@ -226,6 +234,16 @@ mod pruebas {
     fn los_nombres_de_modelo_no_estan_vacios() {
         assert!(!MODELO_STT.is_empty());
         assert!(!MODELO_GLORYAPI.is_empty());
-        assert!(!MODELO_OPENCODE.is_empty());
+        assert!(!modelo_opencode().is_empty());
+    }
+
+    #[test]
+    fn modelo_opencode_admite_volver_a_deepseek() {
+        // Sin variable se usa hy4-flash; con la variable se respeta lo que diga.
+        std::env::remove_var("OPENCODE_GO_MODEL");
+        assert_eq!(modelo_opencode(), "hy4-flash");
+        std::env::set_var("OPENCODE_GO_MODEL", " deepseek-v4.1-flash ");
+        assert_eq!(modelo_opencode(), "deepseek-v4.1-flash");
+        std::env::remove_var("OPENCODE_GO_MODEL");
     }
 }

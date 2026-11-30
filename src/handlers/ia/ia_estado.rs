@@ -137,7 +137,7 @@ pub(super) async fn leer_estado(
             &state.pool,
             ID_OPENCODE,
             "OpenCode Go",
-            crate::config::ia::MODELO_OPENCODE.to_string(),
+            crate::config::ia::modelo_opencode(),
             CLAVE_HAB_OPENCODE,
             "ia_check_opencode_go",
             &leer_env("OPENCODE_GO_API_KEY"),
