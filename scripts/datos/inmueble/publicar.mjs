@@ -5,6 +5,24 @@ import { diffNucleo, leerDatos, listar, porTitulo, REQUERIDAS } from './comun.mj
 import { prepararFotos } from './fotos.mjs';
 import { ordenarDescripcion, respaldarOriginal } from './ficha-ia.mjs';
 
+/* Borra todas las fotos de un inmueble, releyendo la lista en cada vuelta. Borrar una original
+ * arrastra su hermana mejorada y renumera el resto ([08AA-4]/[13AA-12]), así que recorrer la
+ * lista de una vez da 404 en cuanto la primera cascada mueve los órdenes: pasó el 2026-11-30
+ * reemplazando las fotos de Vista Hermosa. Se borra por id y nunca por posición. */
+async function drenarFotos(base, token, id) {
+  for (let vuelta = 0; vuelta < 50; vuelta += 1) {
+    const actual = (await listar(base, token)).find((i) => i.id === id);
+    if (!actual || actual.fotos.length === 0) return;
+    try {
+      await api(base, `/api/admin/fotos/${actual.fotos[0].id}`, { metodo: 'DELETE', token });
+    } catch (e) {
+      // 404 = ya no estaba (la cascada se la llevó): no es un fallo, se relee y se sigue.
+      if (!/→ 404/.test(e.message)) throw e;
+    }
+  }
+  throw new Error(`no se pudieron drenar las fotos de ${id} en 50 vueltas`);
+}
+
 /* Sincroniza UN destino: crea o (con --sobrescribir) reemplaza + fotos + publica. */
 async function sincronizarDestino(base, quien, token, datos, fotos, { borrador, sobrescribir, dry }) {
   const items = await listar(base, token);
@@ -31,10 +49,7 @@ async function sincronizarDestino(base, quien, token, datos, fotos, { borrador, 
     await api(base, `/api/admin/inmuebles/${existente.id}`, { metodo: 'PUT', token, json: { ...nucleo(existente), ...datos } });
     id = existente.id;
     console.log(`OK ${quien}: reemplazado ${existente.slug}`);
-    const actuales = (await listar(base, token)).find((i) => i.id === id);
-    for (const f of actuales.fotos) {
-      await api(base, `/api/admin/fotos/${f.id}`, { metodo: 'DELETE', token });
-    }
+    await drenarFotos(base, token, id);
   }
   // Fotos: originales con orden 0..N (bytes ya limpios de EXIF).
   let orden = 0;
