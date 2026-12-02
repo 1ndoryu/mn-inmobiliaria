@@ -10,12 +10,11 @@
 
 - [ ] `GW-16` — **Desplegar en prod la forma nueva de los borradores.** En `main` y en la 89: el
   sujeto con artículo («La casa en Las Orquídeas») en los disponibles, cerrando con el enlace de
-  WhatsApp y sin invitación (GW-19); el aviso corto y genérico de GW-18 («El inmueble por el
-  momento no está disponible» + «Tenemos otra opción disponible:» con la cifra de su operación
-  enlazada con «en» y el cierre propio de GW-19, sin retoque de la IA); y el espejo de
-  `marketplace_id` tomado de la cuenta principal (GW-17). Hecho cuando prod tenga esa imagen y un
-  borrador real de un vendido cumpla GW-19 y el panel de sync no ofrezca reemplazar ningún
-  vínculo bueno.
+  WhatsApp y sin invitación (GW-19); el aviso de un solo bloque de GW-20 («El inmueble por el
+  momento no está disponible, pero tenemos más opciones…», sin alternativa concreta y sin
+  retoque de la IA); y el espejo de `marketplace_id` tomado de la cuenta principal (GW-17).
+  Hecho cuando prod tenga esa imagen y un borrador real de un vendido cumpla GW-20 y el panel de
+  sync no ofrezca reemplazar ningún vínculo bueno.
 - [ ] `30AA-18` — **Publicar la v0 (fotos originales) en las 26 fichas.** El export ya la
   sirve (grupo 0 con las 314 originales y su texto propio, distinto del de la v1, generado el
   2026-11-18) y el modal tiene su pestaña «Originales». Hecho cuando las 26 estén publicadas en
@@ -46,6 +45,15 @@
   suba la v2 (`inmueble_versiones`) y sus `fotos_variantes` a prod con el mismo `orden` de su
   original, `--dry-run` informe el diff de ambas y `verificar` las compare por sha256. Antes hay
   que desplegar la 30AA-1 (hoy prod da 404 en `/versiones` y `/configuracion/versiones`).
+- [ ] `GW-21` — **Dejar `clippy --all-targets -D warnings` limpio en el crate.** El clippy de la
+  89 es más nuevo que el último paso por el crate y da 37 errores en 34 sitios (35 únicos) que
+  hoy no bloquean el gate porque son de archivos que nadie tocó: `config/ia.rs`,
+  `services/sync/*`, `models/*`, `services/exportacion/mod.rs`, `handlers/whatsapp.rs`,
+  `tope_uso.rs`, `versiones/comparacion.rs`, `marketplace/{compartida,hilo/cache,vuelo}.rs`,
+  `handlers/marketplace/perfil.rs` y `handlers/ia/ia_borrador.rs`. Son lints de estilo
+  (`doc_markdown`, `duration_suboptimal_units`, `explicit_iter_loop`, `cast_possible_truncation`,
+  `must_use_candidate`…), no defectos. Hecho cuando la lista quede vacía y el gate pueda correr
+  clippy como etapa.
 
 ## Bloqueos
 

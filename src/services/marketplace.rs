@@ -69,9 +69,7 @@ pub use self::texto::{
  * los toman de `texto::sujeto` directamente. Re-exportarlos fuera de
  * `cfg(test)` deja un import sin uso y rompe `clippy -D warnings`. */
 #[cfg(test)]
-pub(in crate::services::marketplace) use self::texto::{
-    alternativa_en_frase, lugar_con_articulo, sujeto_en_frase, sujeto_inicial,
-};
+pub(in crate::services::marketplace) use self::texto::{sujeto_en_frase, sujeto_inicial};
 /* Solo tests (`super::es_hex64` en `pruebas`): fuera de `cfg(test)` sería
  * import sin uso y rompería `clippy -D warnings` (mismo patrón que `ia.rs`). */
 #[cfg(test)]

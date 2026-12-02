@@ -13,14 +13,14 @@ pub const FALLBACK_BORRADOR: &str = "Lo reviso y te escribo el precio por aquí"
 /// lo agrega si falta. [08AA-14] Sin matriz negativa por decisión de ella
 /// 2026-10-08: el texto (propio o de la IA) pasa tal cual.
 pub const CONTACTO_TEL: &str = "04249208855";
-/// Enlace de WhatsApp con el número en formato internacional (sin el `0`
+/// Enlace de `WhatsApp` con el número en formato internacional (sin el `0`
 /// inicial). [GW-19] Ella lo devolvió al cierre el 2026-11-28 y pidió
 /// verificar que funcionara: responde 200 y abre `whatsapp.com/send` con el
 /// número cargado.
 pub const CONTACTO_WA: &str = "https://wa.me/584249208855";
 
 /// [21AA-2] Cierre del borrador de un inmueble disponible. [GW-19] Decisión
-/// de ella 2026-11-28: vuelve el enlace de WhatsApp y sale la invitación
+/// de ella 2026-11-28: vuelve el enlace de `WhatsApp` y sale la invitación
 /// final. Teléfono a la vista y el enlace, nada más.
 pub const CIERRE_BORRADOR: &str = "Puede llamarnos al 04249208855 para cualquier consulta, o escribirnos al whatsapp: https://wa.me/584249208855";
 
@@ -33,11 +33,19 @@ pub const CIERRE_BORRADOR_CON_INVITACION: &str = "Puede llamarnos al 04249208855
 /// (sin enlace ni invitación). Ya no se escribe; se reconoce.
 pub const CIERRE_BORRADOR_SIN_CTA: &str = "Puede llamarnos al 04249208855 para cualquier consulta, o escribirnos al whatsapp.";
 
-/// [GW-19] Cierre propio del aviso «no disponible» (decisión de ella
-/// 2026-11-28): no repite el teléfono del cierre de los disponibles, ofrece
-/// mandar la ficha y pregunta el monto. En usted, como el resto del
-/// borrador; sin enlace, porque el comprador ya está en el hilo.
-pub const CIERRE_AVISO: &str = "Si le interesa se la envío por aquí o a su whatsapp, o me comenta hasta qué monto está buscando.";
+/// [GW-20] Aviso de un inmueble que ya no está disponible, en UN solo bloque
+/// (decisión de ella 2026-12-02): sin nombrar ninguna alternativa concreta,
+/// pregunta el monto y ofrece mandar las opciones por el hilo o al whatsapp.
+/// Tuteo, como el resto de los borradores. Sin teléfono ni enlace: el
+/// comprador ya está en el hilo.
+pub const AVISO_NO_DISPONIBLE: &str = "El inmueble por el momento no está disponible, pero tenemos más opciones: dime hasta qué monto estás buscando y te las envío por aquí o a tu whatsapp.";
+
+/// [GW-19] Cierre del aviso «no disponible» que se emitió entre el 2026-11-28
+/// y el 2026-12-02, cuando el aviso proponía una alternativa concreta. Ya no
+/// se escribe: sirve para reconocer el eco propio en los hilos y las filas de
+/// caché que aún lo traen.
+pub const CIERRE_AVISO_CON_ALTERNATIVA: &str =
+    "Si le interesa se la envío por aquí o a su whatsapp, o me comenta hasta qué monto está buscando.";
 
 /// [GW-15] Arranque común de los dos cierres (`CIERRE_BORRADOR` y el que
 /// llevaba enlace). Es la marca que separa el cierre en su propio párrafo

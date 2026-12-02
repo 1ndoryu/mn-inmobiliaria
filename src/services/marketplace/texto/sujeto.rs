@@ -1,8 +1,7 @@
 //! [GW-16] Cómo se nombra un inmueble dentro de una frase. El `nombre_corto`
 //! guardado («Casa en Las Orquídeas», «Apart. en Resd. Kama Merú») es una
-//! etiqueta; aquí se convierte en sujeto con artículo y tipo completo, y el
-//! lugar del parecido en una ubicación con artículo. Estaba en `forma.rs`, que
-//! llegó al tope de tamaño del gate.
+//! etiqueta; aquí se convierte en sujeto con artículo y tipo completo. Estaba
+//! en `forma.rs`, que llegó al tope de tamaño del gate.
 
 /// [GW-16] El `nombre_corto` guardado como sujeto de una frase: con artículo y
 /// el tipo entero («La casa en…», «El apartamento en…»). Sin nombre guardado,
@@ -47,49 +46,6 @@ fn partir_nombre(n: &str) -> Option<(&'static str, bool, &str)> {
     Some((palabra, femenino, resto))
 }
 
-/// [GW-16] El inmueble del parecido como alternativa: indefinido, porque no es
-/// el que se pidió («una casa en Guayana Country Club», «un apartamento en
-/// Resd. San Ignacio»).
-#[must_use]
-pub(in crate::services::marketplace) fn alternativa_en_frase(nombre_corto: &str) -> String {
-    let n = nombre_corto.trim();
-    if n.is_empty() {
-        return "otro inmueble".to_string();
-    }
-    let Some((palabra, femenino, resto)) = partir_nombre(n) else {
-        return n.to_string();
-    };
-    if palabra == "inmueble" {
-        return "otro inmueble".to_string();
-    }
-    format!("{} {palabra}{resto}", if femenino { "una" } else { "un" })
-}
-
-/// [GW-16] Una ubicación con su artículo, para que la frase no diga «en Av.
-/// Atlantico»: «la Av. Atlantico», «la Urb. Riberas del Caroní», «el sector
-/// UD-146». Lo que ya lleva artículo propio («Las Peonías», «El Tiamo») y los
-/// nombres que no son vía ni reparto se quedan como están.
-#[must_use]
-pub(in crate::services::marketplace) fn lugar_con_articulo(lugar: &str) -> String {
-    let l = lugar.trim();
-    if l.is_empty() {
-        return String::new();
-    }
-    let primera = l
-        .split(|c: char| c.is_whitespace() || c == '.')
-        .next()
-        .unwrap_or("")
-        .to_lowercase();
-    let articulo = match primera.as_str() {
-        "av" | "avda" | "avenida" | "calle" | "urb" | "urbanizacion" | "resd" | "residencia"
-        | "residencias" | "carretera" | "prolongacion" | "prol" | "final" => "la",
-        "sector" | "edif" | "edificio" | "conjunto" | "barrio" | "centro" | "parque" => "el",
-        /* Ya trae su propio artículo, o es un nombre propio: tal cual. */
-        _ => return l.to_string(),
-    };
-    format!("{articulo} {l}")
-}
-
 /// [GW-16] El mismo sujeto a mitad de frase («para el apartamento en…»): el
 /// artículo va en minúscula cuando no abre la oración.
 #[must_use]
@@ -104,84 +60,6 @@ fn en_minuscula(s: String) -> String {
         s.replace_range(0..p.len(), &p.to_lowercase());
     }
     s
-}
-
-/// [GW-16] La zona sin la parte que el sujeto ya dice. `zona` es
-/// «`ubicacion`, `residencia`» y `nombre_corto` es «`Tipo` en `residencia`»,
-/// así que citar las dos repite el mismo nombre en una frase («Av. Atlantico,
-/// Guayana Country Club: la casa en Guayana Country Club»). Devuelve solo lo
-/// que el sujeto no nombra; vacío si no queda nada.
-#[must_use]
-pub(in crate::services::marketplace) fn zona_sin_residencia(
-    zona: &str,
-    nombre_corto: &str,
-) -> String {
-    let z = zona.trim().trim_end_matches('.').trim();
-    let Some((_, residencia)) = nombre_corto.trim().split_once(" en ") else {
-        return z.to_string();
-    };
-    let objetivo = palabras(residencia.trim());
-    if objetivo.is_empty() {
-        return z.to_string();
-    }
-    /* La residencia cuelga del final de la zona, pero cada fila la escribe a
-     * su manera: «Urb. Riberas del Caroní» en la zona y «Urbanización
-     * Riberas del Caroní» en el nombre. Se compara por palabra, con las
-     * abreviaturas de dirección expandidas, y se corta donde empieza. */
-    let suyas = palabras(z);
-    let corte_en = suyas.len().checked_sub(objetivo.len());
-    let Some(desde) = corte_en else {
-        return z.to_string();
-    };
-    if !suyas[desde..]
-        .iter()
-        .zip(&objetivo)
-        .all(|(a, b)| a.0 == b.0)
-    {
-        return z.to_string();
-    }
-    /* Del prefijo se cae también el separador que queda colgando. */
-    z[..suyas[desde].1]
-        .trim()
-        .trim_end_matches([',', '-', '–'])
-        .trim()
-        .to_string()
-}
-
-/// Palabras de un texto con su byte de inicio y la abreviatura expandida.
-fn palabras(t: &str) -> Vec<(String, usize)> {
-    let mut out = Vec::new();
-    let mut inicio = None;
-    for (i, c) in t.char_indices() {
-        if c.is_whitespace() {
-            if let Some(s) = inicio.take() {
-                out.push((clave(&t[s..i]), s));
-            }
-        } else if inicio.is_none() {
-            inicio = Some(i);
-        }
-    }
-    if let Some(s) = inicio {
-        out.push((clave(&t[s..]), s));
-    }
-    out
-}
-
-/// La palabra sin puntuación periférica, sin tildes y con las abreviaturas
-/// de dirección expandidas. Las dos formas se normalizan igual porque cada
-/// fila escribe lo mismo a su manera («Urb.» frente a «Urbanización»).
-fn clave(p: &str) -> String {
-    let limpia = p.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-    let plana = super::sin_tilde_min(&limpia);
-    match plana.as_str() {
-        "urb" | "urbanizacion" => "urbanizacion",
-        "resd" | "residencias" | "residencia" => "residencia",
-        "av" | "avda" | "avenida" => "avenida",
-        "edif" | "edificio" => "edificio",
-        "prol" | "prolongacion" => "prolongacion",
-        _ => return plana,
-    }
-    .to_string()
 }
 
 /// [GW-16] Reescribe el `nombre_corto` que la IA (o una fila de caché ya

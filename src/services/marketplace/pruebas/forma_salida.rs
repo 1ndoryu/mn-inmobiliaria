@@ -197,7 +197,7 @@ fn reserva_sin_ficha_conserva_el_fallback() {
 /// [21AA-2] Forma aprobada por ella el 2026-10-21, literal: apertura con el
 /// dato, la ubicación en la misma línea y el cierre como único final, sin la
 /// invitación «Cuéntame qué estás buscando». [GW-15] El cierre ya no lleva el
-/// enlace de WhatsApp (decisión de ella 2026-11-21).
+/// enlace de `WhatsApp` (decisión de ella 2026-11-21).
 #[test]
 fn forma_aprobada_2026_10_21() {
     let ia = "Casa en Riberas del Caroní sigue disponible en 43.000$ negociable.\n\nEl inmueble se ubica en Av. Atlántico, Riberas del Caroní.\n\nCuéntame qué estás buscando y con gusto te ayudo.";
@@ -287,177 +287,37 @@ fn no_disponible_solo_los_tres_estados() {
     }
 }
 
-fn seguro_similar() -> PromptSeguro {
-    PromptSeguro {
-        nombre_corto: "Apart. en Torre Alta".to_string(),
-        precio_publico: "$82.000".to_string(),
-        zona: "Puerto Ordaz, Torre Alta".to_string(),
-        ..seguro_kama_meru()
-    }
-}
-
-/// [28AD-1] Avisa que no está y propone el similar, sin enlace.
-/// [GW-18] Corto y genérico: «El inmueble…», sin nombrar el pedido, y el
-/// cierre sin la invitación a contar qué busca.
+/// [GW-20] El aviso de un inmueble que ya no está: un solo texto, sin
+/// alternativa concreta, sin enlace y sin teléfono. Cierra ofreciendo mandar
+/// las opciones y preguntando el monto (decisión de ella 2026-12-02).
 #[test]
-fn no_disponible_propone_similar_y_contacto() {
-    let s = seguro_similar();
-    let r = borrador_no_disponible(&seguro_kama_meru(), Some(&s));
-    assert!(
-        r.starts_with("El inmueble por el momento no está disponible."),
-        "{r}"
-    );
-    assert!(!r.contains("Kama Merú"), "{r}");
-    assert!(!r.contains("reservado"), "{r}");
-    assert!(!r.contains("sigue disponible"), "{r}");
-    /* [GW-16] La residencia se dice una vez y la frase se lee seguida: el
-     * lugar con artículo y el inmueble indefinido. */
-    assert_eq!(
-        r.split("\n\n").nth(1).unwrap_or(""),
-        "Tenemos otra opción disponible: en Puerto Ordaz, un apartamento en Torre Alta, en 82.000$."
-    );
-    assert!(r.contains("82.000$"), "{r}");
-    /* [GW-16] Sin enlace de ningún tipo: ni el de WhatsApp ni el del aviso. */
-    assert!(!r.contains("facebook.com/marketplace"), "{r}");
+fn no_disponible_es_uno_solo_y_pregunta_el_monto() {
+    let r = borrador_no_disponible();
+    assert_eq!(r, AVISO_NO_DISPONIBLE);
+    assert!(r.starts_with("El inmueble por el momento no está disponible,"), "{r}");
+    assert!(r.contains("tenemos más opciones"), "{r}");
+    assert!(r.contains("hasta qué monto estás buscando"), "{r}");
+    assert!(r.contains("a tu whatsapp"), "{r}");
+    /* Sin cifras, sin nombres y sin enlaces: nada que envejezca ni que suene
+     * a ficha. */
+    assert!(!r.contains('$'), "{r}");
     assert!(!r.contains("http"), "{r}");
-    /* [GW-19] El aviso cierra con su propio texto: ofrece mandar la ficha y
-     * pregunta el monto, sin repetir el teléfono del cierre de los
-     * disponibles. */
-    assert!(r.trim_end().ends_with(CIERRE_AVISO), "{r}");
     assert!(!r.contains(CONTACTO_TEL), "{r}");
     assert!(!r.contains(CONTACTO_WA), "{r}");
-    assert!(!r.contains("Cuéntenos"), "{r}");
-}
-
-/// [GW-16] La zona solo se recorta si de verdad repite la residencia: un
-/// inmueble cuya zona no la trae conserva su ubicación entera, y uno cuya zona
-/// es la residencia pelada no la repite.
-#[test]
-fn no_disponible_cita_la_zona_una_sola_vez() {
-    /* La zona trae una vía que el nombre no dice: se cita con su artículo. */
-    let mut s = seguro_similar();
-    s.nombre_corto = "Casa en Guayana Country Club".to_string();
-    s.zona = "Av. Atlantico, Guayana Country Club".to_string();
-    let r = borrador_no_disponible(&seguro_kama_meru(), Some(&s));
-    assert_eq!(
-        r.split("\n\n").nth(1).unwrap_or(""),
-        "Tenemos otra opción disponible: en la Av. Atlantico, una casa en Guayana Country Club, en 82.000$."
-    );
-
-    /* La zona es la residencia pelada: no se repite. */
-    s.zona = "Guayana Country Club".to_string();
-    let r = borrador_no_disponible(&seguro_kama_meru(), Some(&s));
-    assert_eq!(
-        r.split("\n\n").nth(1).unwrap_or(""),
-        "Tenemos otra opción disponible: una casa en Guayana Country Club, en 82.000$."
-    );
-
-    /* La misma residencia escrita distinta (zona abreviada, nombre
-     * expandido): también es la misma y no se repite. */
-    s.nombre_corto = "Casa en Urbanización Riberas del Caroní".to_string();
-    s.zona = "Urb. Riberas del Caroní".to_string();
-    let r = borrador_no_disponible(&seguro_kama_meru(), Some(&s));
-    assert_eq!(
-        r.split("\n\n").nth(1).unwrap_or(""),
-        "Tenemos otra opción disponible: una casa en Urbanización Riberas del Caroní, en 82.000$."
-    );
-    s.zona = "Av. Guayana, Urb. Riberas del Caroní".to_string();
-    let r = borrador_no_disponible(&seguro_kama_meru(), Some(&s));
-    assert!(
-        r.contains("en la Av. Guayana, una casa en Urbanización Riberas del Caroní, en 82.000$"),
-        "{r}"
-    );
-
-    /* Una zona que no menciona la residencia se cita entera. */
-    s.nombre_corto = "Casa en Guayana Country Club".to_string();
-    s.zona = "Puerto Ordaz".to_string();
-    let r = borrador_no_disponible(&seguro_kama_meru(), Some(&s));
-    assert!(
-        r.contains("en Puerto Ordaz, una casa en Guayana Country Club, en 82.000$"),
-        "{r}"
-    );
-}
-
-/// [GW-16] Las zonas reales de la 89 (volcadas el 2026-11-21) leídas seguidas:
-/// artículo en la vía, sin «en Av.» suelto y sin el tipo del original.
-#[test]
-fn el_lugar_lleva_articulo_con_las_zonas_reales() {
-    for (zona, esperado) in [
-        ("Av. Atlantico", "la Av. Atlantico"),
-        ("Av. Atlántico", "la Av. Atlántico"),
-        ("Final Av. Las Américas", "la Final Av. Las Américas"),
-        ("Urb. Riberas del Caroní", "la Urb. Riberas del Caroní"),
-        ("Calle Mediterráneo, en el sector de Villa Africana", "la Calle Mediterráneo, en el sector de Villa Africana"),
-        ("Av. Principal de Villa Icabarú (Paso Caroní), Puerto Ordaz", "la Av. Principal de Villa Icabarú (Paso Caroní), Puerto Ordaz"),
-        /* Nombre propio o ya con artículo: tal cual. */
-        ("Las Peonías, Puerto Ordaz", "Las Peonías, Puerto Ordaz"),
-        ("Guayana Country Club", "Guayana Country Club"),
-        ("Caujaro", "Caujaro"),
-    ] {
-        assert_eq!(lugar_con_articulo(zona), esperado, "{zona}");
+    /* Tuteo, como el resto de los borradores: el «usted» salió el 2026-12-02. */
+    for usted in [" se la ", " su whatsapp", " comenta hasta", " le "] {
+        assert!(!r.contains(usted), "«{usted}» en {r}");
     }
-}
-
-/// [GW-16] El parecido se ofrece en indefinido: no es el inmueble que se pidió.
-#[test]
-fn la_alternativa_va_en_indefinido() {
-    assert_eq!(alternativa_en_frase("Casa en Guayana Country Club"), "una casa en Guayana Country Club");
-    assert_eq!(alternativa_en_frase("Apart. en Resd. San Ignacio"), "un apartamento en Resd. San Ignacio");
-    assert_eq!(alternativa_en_frase("Townhouse en Villa Tocoma"), "un townhouse en Villa Tocoma");
-    assert_eq!(alternativa_en_frase(""), "otro inmueble");
 }
 
 /// [GW-16] El estado no se nombra: vendido, alquilado y reservado dicen lo mismo.
 #[test]
 fn no_disponible_no_nombra_el_estado() {
-    /* [GW-18] El aviso ya no recibe la ficha: su texto es el mismo con
-     * cualquier estado, y eso es justo lo que se comprueba. */
     for (estado, prohibido) in [("vendido", "vendid"), ("alquilado", "alquilad"), ("reservado", "reservad")] {
-        let r = borrador_no_disponible(&seguro_kama_meru(), None);
-        assert!(r.contains("por el momento no está disponible"), "{r}");
+        let r = borrador_no_disponible();
+        assert!(r.contains("por el momento no está disponible"), "{estado}");
         assert!(!r.contains(prohibido), "«{estado}» no debe salir: {r}");
     }
-}
-
-/// [GW-18] La cifra sale de la operación del similar: en alquiler el canon, en
-/// venta la de venta y en «ambas» las dos, para que quien busca alquiler no
-/// reciba una cifra de venta.
-#[test]
-fn no_disponible_cifra_segun_la_operacion_del_similar() {
-    let mut s = seguro_similar();
-    s.operacion = "alquiler".to_string();
-    s.precio_publico = "$320".to_string();
-    let r = borrador_no_disponible(&seguro_kama_meru(), Some(&s));
-    assert!(r.contains("en 320$ al mes"), "{r}");
-
-    s.operacion = "ambas".to_string();
-    s.precio_publico = "$420.000".to_string();
-    s.precio_alquiler_publico = Some("$2.800".to_string());
-    let r = borrador_no_disponible(&seguro_kama_meru(), Some(&s));
-    assert!(r.contains(": 420.000$ en venta o 2.800$ al mes"), "{r}");
-
-    /* [GW-18] Si se pidió alquiler, el canon va delante aunque la alternativa
-     * sea «ambas». */
-    let mut alq = seguro_kama_meru();
-    alq.operacion = "alquiler".to_string();
-    let r = borrador_no_disponible(&alq, Some(&s));
-    assert!(r.contains(": 2.800$ al mes o 420.000$ en venta"), "{r}");
-
-    /* «ambas» sin canon cargado: solo la cifra de venta. */
-    s.precio_alquiler_publico = None;
-    let r = borrador_no_disponible(&seguro_kama_meru(), Some(&s));
-    assert!(r.contains("en 420.000$."), "{r}");
-}
-
-/// [28AD-1] Sin similar: ofrece ayuda para buscar y mantiene el contacto.
-#[test]
-fn no_disponible_sin_similar_ofrece_buscar() {
-    let r = borrador_no_disponible(&seguro_kama_meru(), None);
-    assert!(r.starts_with("El inmueble por el momento no está disponible."), "{r}");
-    assert!(r.contains("buscar otra opción"), "{r}");
-    assert!(!r.contains("facebook.com/marketplace"), "{r}");
-    assert!(r.trim_end().ends_with(CIERRE_BORRADOR_SIN_CTA), "{r}");
-    assert!(!r.contains(CONTACTO_WA), "{r}");
 }
 
 /// [GW-16] El sujeto de la apertura lleva artículo y el tipo completo. El
