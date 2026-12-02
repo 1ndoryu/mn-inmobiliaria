@@ -22,12 +22,10 @@ pub use aviso::{
     borrador_no_disponible,
 };
 pub use sujeto::normalizar_sujeto;
-/* Los cuatro no tienen uso fuera de los tests: `forma.rs` y `aviso.rs` los
- * toman de `sujeto` directamente. Sin `cfg(test)` quedan como import sin uso. */
+/* Los dos no tienen uso fuera de los tests: `forma.rs` los toma de `sujeto`
+ * directamente. Sin `cfg(test)` quedan como import sin uso. */
 #[cfg(test)]
-pub(in crate::services::marketplace) use sujeto::{
-    alternativa_en_frase, lugar_con_articulo, sujeto_en_frase, sujeto_inicial,
-};
+pub(in crate::services::marketplace) use sujeto::{sujeto_en_frase, sujeto_inicial};
 #[cfg(test)]
 pub(in crate::services) use schema::es_hex64;
 pub use schema::{

@@ -1,5 +1,5 @@
 use super::super::{
-    CIERRE_AVISO, CIERRE_BORRADOR, CIERRE_BORRADOR_CON_INVITACION, CIERRE_BORRADOR_SIN_CTA,
+    CIERRE_AVISO_CON_ALTERNATIVA, CIERRE_BORRADOR, CIERRE_BORRADOR_CON_INVITACION, CIERRE_BORRADOR_SIN_CTA,
     CONTACTO_TEL, CONTACTO_WA, CTA_FIJO,
 };
 use super::excerpt::{es_etiqueta, sin_tilde_min};
@@ -181,7 +181,7 @@ pub(super) fn despegar_url_wa(linea: &str) -> &str {
 const CIERRE_VIEJO: &str = "Somos inmobiliaria,";
 
 /// Cierre canónico del borrador propio (`CTA_FIJO`, `CIERRE_BORRADOR` y
-/// `CIERRE_AVISO`, más las formas viejas que siguen vivas en filas de caché y
+/// el de `CIERRE_AVISO_CON_ALTERNATIVA`, más las formas viejas que siguen vivas en filas de caché y
 /// en hilos viejos: las dos líneas sueltas, el cierre con «Somos
 /// inmobiliaria», el que llevaba la invitación y el recortado, que se
 /// emitieron hasta el 2026-11-28): igualdad exacta o el arranque conocido; el
@@ -193,7 +193,7 @@ fn es_cierre_propio(linea: &str) -> bool {
         || cuerpo == CIERRE_BORRADOR
         || cuerpo == CIERRE_BORRADOR_CON_INVITACION
         || cuerpo == CIERRE_BORRADOR_SIN_CTA
-        || cuerpo == CIERRE_AVISO
+        || cuerpo == CIERRE_AVISO_CON_ALTERNATIVA
         || cuerpo.starts_with(CIERRE_VIEJO)
     {
         return true;

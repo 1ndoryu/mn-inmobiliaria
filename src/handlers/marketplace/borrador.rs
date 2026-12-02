@@ -5,7 +5,7 @@
 use super::*;
 use crate::services::marketplace::continuacion;
 use crate::services::marketplace::{
-    borrador_de_reserva, borrador_no_disponible, falta_precio, no_disponible, PromptSeguro,
+    borrador_de_reserva, borrador_no_disponible, falta_precio, no_disponible,
 };
 use chrono::Timelike as _;
 
@@ -114,8 +114,8 @@ pub async fn borrador(
     /* [28AD-1] Reservado, vendido o alquilado: el texto sale de la ficha y de un
      * similar disponible, sin caché ni IA (el estado cambia y no debe quedar
      * guardado un borrador que ofrezca lo que ya no está). */
-    if let Some(f) = seguro.as_ref().filter(|f| no_disponible(&f.estado)) {
-        let cuerpo = respuesta_no_disponible(&state.pool, f, &r, conocido, &firma_version).await;
+    if seguro.as_ref().is_some_and(|f| no_disponible(&f.estado)) {
+        let cuerpo = respuesta_no_disponible(&r, conocido, &firma_version);
         let resp = (StatusCode::OK, Json(cuerpo)).into_response();
         return Ok(con_idempotencia(resp, clave_idem.as_ref()));
     }
@@ -242,30 +242,20 @@ fn respuesta_hit(texto: String, corregida: bool, conocido: bool, firma_version: 
         .into_response()
 }
 
-/// [28AD-1] Borrador de un inmueble que ya no está disponible: busca el similar
-/// por precio y zona (si la BD falla, va sin similar y lo avisa en el log: el
-/// borrador no se bloquea) y responde con `fuente=no-disponible`, coste vacío.
-pub(super) async fn respuesta_no_disponible(
-    pool: &sqlx::PgPool,
-    ficha: &PromptSeguro,
+/// [GW-20] Borrador de un inmueble que ya no está disponible: texto fijo,
+/// sin BD ni IA. Antes buscaba un parecido y lo nombraba; desde el 2026-12-02
+/// el aviso solo pregunta el monto y ofrece mandar las opciones, así que ya
+/// no hay consulta que pueda fallar ni ficha que envejezca.
+pub(super) fn respuesta_no_disponible(
     r: &BorradorRequest,
     conocido: bool,
     firma_version: &str,
 ) -> BorradorResponse {
-    let similar = match InmuebleRepository::similar_disponible(pool, ficha.inmueble_id).await {
-        Ok(fila) => fila,
-        Err(e) => {
-            tracing::warn!("borrador mp: similar de {} falló ({e}), va sin similar", ficha.inmueble_id);
-            None
-        }
-    };
-    let similar = similar.and_then(|fila| strip_ficha_para_prompt(&fila, STRIP_VERSION).ok());
-    /* [GW-19] Sin retoque de la IA: el aviso son tres frases fijas y la única
-     * libertad que le queda al modelo es cambiar el orden de la propuesta, que
-     * es justo lo que empeora («…, en la Av. Atlantico, en 70.000$» con dos
-     * «en» seguidos). Medido el 2026-11-28 sobre la base de la 89: el retoque
-     * no mejoraba ningún aviso, reordenaba dos de cuatro y costaba 4–12 s. */
-    let texto = borrador_no_disponible(ficha, similar.as_ref());
+    /* [GW-19] Sin retoque de la IA: el aviso son dos frases fijas y la única
+     * libertad que le queda al modelo es cambiar el orden, que es justo lo que
+     * empeora. Medido el 2026-11-28 sobre la base de la 89: el retoque no
+     * mejoraba ningún aviso, reordenaba dos de cuatro y costaba 4–12 s. */
+    let texto = borrador_no_disponible();
     BorradorResponse {
         borrador: servir_cuerpo(&texto, r),
         fuente: "no-disponible".to_string(),
