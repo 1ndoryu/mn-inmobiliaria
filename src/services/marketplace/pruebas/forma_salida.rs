@@ -3,9 +3,19 @@
 
 use super::*;
 
+/* [GW-22] Los moldes clásicos se prueban con la forma explícita: el
+ * interruptor global está en `Variantes` y estos tests no dependen de él. */
+fn imponer_clasica(ia: &str, ficha: Option<&PromptSeguro>) -> String {
+    imponer_forma_borrador_con(ia, ficha, "", FormaBorrador::Clasica)
+}
+
+fn reserva_clasica(ficha: Option<&PromptSeguro>) -> String {
+    borrador_de_reserva_con(ficha, "", FormaBorrador::Clasica)
+}
+
 #[test]
 fn forma_poda_oferta_de_fotos() {
-    let r = imponer_forma_borrador(
+    let r = imponer_clasica(
         &ia_fabio("¿Te comparto fotos para que la veas por dentro?"),
         None,
     );
@@ -17,7 +27,7 @@ fn forma_poda_oferta_de_fotos() {
 
 #[test]
 fn forma_poda_sinonimo_vigente() {
-    let r = imponer_forma_borrador(&ia_fabio("Sí, la publicación sigue vigente."), None);
+    let r = imponer_clasica(&ia_fabio("Sí, la publicación sigue vigente."), None);
     assert!(!r.contains("vigente"), "{r}");
     assert!(!r.contains("publicación"), "{r}");
     /* [21AA-2] Apertura + cierre. */
@@ -26,7 +36,7 @@ fn forma_poda_sinonimo_vigente() {
 
 #[test]
 fn forma_conserva_dato_banos() {
-    let r = imponer_forma_borrador(&ia_fabio("Tiene 2 baños y 3 habitaciones."), None);
+    let r = imponer_clasica(&ia_fabio("Tiene 2 baños y 3 habitaciones."), None);
     assert!(r.contains("Tiene 2 baños y 3 habitaciones."), "{r}");
     /* [21AA-2] La frase del dato va pegada a la apertura: un solo párrafo. */
     assert_eq!(r.split("\n\n").count(), 2, "{r}");
@@ -35,21 +45,21 @@ fn forma_conserva_dato_banos() {
 #[test]
 fn forma_sanea_pregunta_pegada_en_p1() {
     let ia = "Hola, Fabio, ¿Te comparto fotos? La Casa en Riberas del Caroní está disponible en $43.000 negociable.\n\nCuéntame qué estás buscando y con gusto te ayudo.";
-    let r = imponer_forma_borrador(ia, None);
+    let r = imponer_clasica(ia, None);
     assert!(!r.contains('?'), "{r}");
     assert!(r.contains("$43.000"), "{r}");
 }
 
 #[test]
 fn forma_p1_invalido_da_minimo() {
-    let r = imponer_forma_borrador("¿Te comparto fotos para que la veas?", None);
+    let r = imponer_clasica("¿Te comparto fotos para que la veas?", None);
     assert!(r.contains(&FALLBACK_BORRADOR[..10]), "{r}");
     assert!(r.trim_end().ends_with(CIERRE_BORRADOR), "{r}");
 }
 
 #[test]
 fn forma_final_siempre_canonico() {
-    let r = imponer_forma_borrador(&ia_fabio("Tiene 2 baños."), None);
+    let r = imponer_clasica(&ia_fabio("Tiene 2 baños."), None);
     assert!(r.contains(CIERRE_BORRADOR), "{r}");
     assert!(r.trim_end().ends_with(CIERRE_BORRADOR), "{r}");
     /* [GW-19] El cierre vuelve a llevar el enlace de WhatsApp (decisión de
@@ -69,7 +79,7 @@ fn forma_partir_no_rompe_cifras() {
 #[test]
 fn forma_no_corta_ubicacion_con_abreviatura() {
     let ia = "El apartamento en Residencias Kama Merú sigue disponible en 35.000$ negociable.\n\nEl inmueble se ubica en Av. Principal de Villa Icabarú (Paso Caroní), Puerto Ordaz.\n\nCuéntame qué estás buscando y con gusto te ayudo.";
-    let r = imponer_forma_borrador(ia, None);
+    let r = imponer_clasica(ia, None);
     assert!(
         r.contains(
             "El inmueble se ubica en Av. Principal de Villa Icabarú (Paso Caroní), Puerto Ordaz."
@@ -82,10 +92,10 @@ fn forma_no_corta_ubicacion_con_abreviatura() {
 #[test]
 fn forma_ubicacion_solo_completa() {
     let suelta = "El apartamento sigue disponible en 35.000$ negociable.\n\nSe ubica en Av. Principal de Villa Icabarú.\n\nCuéntame qué estás buscando.";
-    let r = imponer_forma_borrador(suelta, None);
+    let r = imponer_clasica(suelta, None);
     assert!(!r.contains("Principal de Villa"), "{r}");
     let completa = "El apartamento sigue disponible en 35.000$ negociable.\n\nEl inmueble se ubica en Av. Principal de Villa Icabarú.\n\nCuéntame qué estás buscando.";
-    let r = imponer_forma_borrador(completa, None);
+    let r = imponer_clasica(completa, None);
     assert!(
         r.contains("El inmueble se ubica en Av. Principal de Villa Icabarú."),
         "{r}"
@@ -121,7 +131,7 @@ fn seguro_kama_meru() -> PromptSeguro {
 #[test]
 fn forma_con_ficha_no_deja_salir_el_fallback() {
     let ia = format!("{FALLBACK_BORRADOR}\n\nCuéntame qué estás buscando y con gusto te ayudo.");
-    let r = imponer_forma_borrador(&ia, Some(&seguro_kama_meru()));
+    let r = imponer_clasica(&ia, Some(&seguro_kama_meru()));
     assert!(!r.contains(&FALLBACK_BORRADOR[..10]), "{r}");
     assert!(
         r.contains("El apartamento en Resd. Kama Merú sigue disponible en 86.000$ negociable."),
@@ -133,7 +143,7 @@ fn forma_con_ficha_no_deja_salir_el_fallback() {
 #[test]
 fn forma_con_ficha_corrige_cifra_ajena() {
     let ia = "Apart. en Resd. Kama Merú sigue disponible en 35.000$ negociable.\n\nCuéntame qué estás buscando y con gusto te ayudo.";
-    let r = imponer_forma_borrador(ia, Some(&seguro_kama_meru()));
+    let r = imponer_clasica(ia, Some(&seguro_kama_meru()));
     assert!(r.contains("86.000$"), "{r}");
     assert!(!r.contains("35.000"), "{r}");
 }
@@ -142,7 +152,7 @@ fn forma_con_ficha_corrige_cifra_ajena() {
 #[test]
 fn forma_con_ficha_respeta_la_cifra_buena() {
     let ia = "Apart. en Resd. Kama Merú sigue disponible en 86.000$ negociable.\n\nCuéntame qué estás buscando y con gusto te ayudo.";
-    let r = imponer_forma_borrador(ia, Some(&seguro_kama_meru()));
+    let r = imponer_clasica(ia, Some(&seguro_kama_meru()));
     assert!(
         r.starts_with("El apartamento en Resd. Kama Merú sigue disponible en 86.000$ negociable."),
         "{r}"
@@ -154,7 +164,7 @@ fn forma_con_ficha_respeta_la_cifra_buena() {
 fn forma_con_ficha_de_alquiler_usa_el_canon() {
     let mut s = seguro_kama_meru();
     s.operacion = "alquiler".to_string();
-    let r = imponer_forma_borrador(FALLBACK_BORRADOR, Some(&s));
+    let r = imponer_clasica(FALLBACK_BORRADOR, Some(&s));
     assert!(
         r.contains("El canon mensual es de 86.000$ para el apartamento en Resd. Kama Merú."),
         "{r}"
@@ -166,7 +176,7 @@ fn forma_con_ficha_de_alquiler_usa_el_canon() {
 fn forma_sin_precio_en_la_ficha_conserva_el_fallback() {
     let mut s = seguro_kama_meru();
     s.precio_publico = "$0".to_string();
-    let r = imponer_forma_borrador(FALLBACK_BORRADOR, Some(&s));
+    let r = imponer_clasica(FALLBACK_BORRADOR, Some(&s));
     assert!(r.contains(&FALLBACK_BORRADOR[..10]), "{r}");
 }
 
@@ -177,7 +187,7 @@ fn forma_sin_precio_en_la_ficha_conserva_el_fallback() {
 
 #[test]
 fn reserva_con_ficha_lleva_el_precio() {
-    let r = borrador_de_reserva(Some(&seguro_kama_meru()));
+    let r = reserva_clasica(Some(&seguro_kama_meru()));
     assert!(
         r.starts_with("El apartamento en Resd. Kama Merú sigue disponible en 86.000$ negociable."),
         "{r}"
@@ -189,7 +199,7 @@ fn reserva_con_ficha_lleva_el_precio() {
 
 #[test]
 fn reserva_sin_ficha_conserva_el_fallback() {
-    let r = borrador_de_reserva(None);
+    let r = reserva_clasica(None);
     assert!(r.contains(&FALLBACK_BORRADOR[..10]), "{r}");
     assert!(r.trim_end().ends_with(CIERRE_BORRADOR), "{r}");
 }
@@ -201,7 +211,7 @@ fn reserva_sin_ficha_conserva_el_fallback() {
 #[test]
 fn forma_aprobada_2026_10_21() {
     let ia = "Casa en Riberas del Caroní sigue disponible en 43.000$ negociable.\n\nEl inmueble se ubica en Av. Atlántico, Riberas del Caroní.\n\nCuéntame qué estás buscando y con gusto te ayudo.";
-    let r = imponer_forma_borrador(ia, None);
+    let r = imponer_clasica(ia, None);
     assert_eq!(
         r,
         format!(
@@ -220,7 +230,7 @@ fn forma_recorta_la_invitacion_de_un_cierre_viejo() {
         "Casa en Riberas del Caroní sigue disponible en 43.000$ negociable.\n\n\
          {CIERRE_BORRADOR_CON_INVITACION}"
     );
-    let r = imponer_forma_borrador(&ia, None);
+    let r = imponer_clasica(&ia, None);
     assert!(r.trim_end().ends_with(CIERRE_BORRADOR), "{r}");
     assert!(!r.contains("Cuéntenos qué está buscando"), "{r}");
     assert!(!r.contains(CIERRE_BORRADOR_CON_INVITACION), "{r}");
@@ -234,7 +244,7 @@ fn forma_sustituye_el_cierre_recortado() {
         "Casa en Riberas del Caroní sigue disponible en 43.000$ negociable.\n\n\
          {CIERRE_BORRADOR_SIN_CTA}"
     );
-    let r = imponer_forma_borrador(&ia, None);
+    let r = imponer_clasica(&ia, None);
     assert!(r.trim_end().ends_with(CIERRE_BORRADOR), "{r}");
     assert!(!r.contains(CIERRE_BORRADOR_SIN_CTA), "{r}");
 }
@@ -261,7 +271,7 @@ fn apertura_de_ambas_cita_venta_y_canon() {
 fn forma_con_ficha_sin_nombre_lleva_el_precio() {
     let mut s = seguro_kama_meru();
     s.nombre_corto = String::new();
-    let r = imponer_forma_borrador(&format!("{FALLBACK_BORRADOR}\n\n{CONTACTO_WA}"), Some(&s));
+    let r = imponer_clasica(&format!("{FALLBACK_BORRADOR}\n\n{CONTACTO_WA}"), Some(&s));
     assert!(!r.contains(&FALLBACK_BORRADOR[..10]), "{r}");
     assert!(r.contains("Este inmueble sigue disponible en 86.000$ negociable."), "{r}");
 }
@@ -340,13 +350,13 @@ fn sujeto_con_articulo_y_tipo_completo() {
 fn apertura_usa_el_sujeto_natural() {
     let mut s = seguro_kama_meru();
     s.nombre_corto = "Casa en Las Orquídeas".to_string();
-    let r = imponer_forma_borrador(FALLBACK_BORRADOR, Some(&s));
+    let r = imponer_clasica(FALLBACK_BORRADOR, Some(&s));
     assert!(
         r.contains("La casa en Las Orquídeas sigue disponible en 86.000$ negociable."),
         "{r}"
     );
     s.operacion = "alquiler".to_string();
-    let r = imponer_forma_borrador(FALLBACK_BORRADOR, Some(&s));
+    let r = imponer_clasica(FALLBACK_BORRADOR, Some(&s));
     assert!(
         r.contains("El canon mensual es de 86.000$ para la casa en Las Orquídeas."),
         "{r}"
@@ -358,7 +368,7 @@ fn apertura_usa_el_sujeto_natural() {
 #[test]
 fn el_sujeto_de_la_ia_se_reescribe() {
     let ia = "Casa en Las Orquídeas sigue disponible en 43.000$ negociable.";
-    let r = imponer_forma_borrador(ia, None);
+    let r = imponer_clasica(ia, None);
     assert!(r.starts_with("Casa en Las Orquídeas sigue disponible"), "{r}");
     let reescrito = normalizar_sujeto(&r, "Casa en Las Orquídeas");
     assert!(
@@ -373,7 +383,12 @@ fn el_sujeto_de_la_ia_se_reescribe() {
 fn reserva_sin_nombre_lleva_el_precio() {
     let mut s = seguro_kama_meru();
     s.nombre_corto = String::new();
-    let r = borrador_de_reserva(Some(&s));
+    let r = reserva_clasica(Some(&s));
     assert!(r.contains("86.000$"), "{r}");
-    assert_eq!(borrador_de_reserva(None), borrador_minimo(None));
+    /* [GW-22] Sin ficha la reserva clásica es el mínimo clásico: fallback +
+     * cierre, sin la pregunta del monto (esa es de `Variantes`). */
+    assert_eq!(
+        reserva_clasica(None),
+        format!("{FALLBACK_BORRADOR}\n\n{CIERRE_BORRADOR}")
+    );
 }

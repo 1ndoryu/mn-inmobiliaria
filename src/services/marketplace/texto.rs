@@ -11,9 +11,11 @@ mod aviso;
 pub(crate) mod constantes;
 mod excerpt;
 pub(crate) mod forma;
+pub(crate) mod forma_variante;
 mod ruido;
 mod schema;
 mod sujeto;
+pub(crate) mod variante;
 
 pub(in crate::services) use excerpt::sin_tilde_min;
 pub use excerpt::{normalizar_excerpt, normalizar_excerpt_con_hilo};

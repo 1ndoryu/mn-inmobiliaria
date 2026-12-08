@@ -1,20 +1,37 @@
 use crate::services::marketplace::{
-    PromptSeguro, ARRANQUE_CIERRE, CIERRE_BORRADOR, CONTACTO_TEL, CONTACTO_WA, FALLBACK_BORRADOR,
+    FormaBorrador, PromptSeguro, ARRANQUE_CIERRE, CIERRE_BORRADOR, CONTACTO_TEL, CONTACTO_WA,
+    CONTACTOS_VARIANTE, FALLBACK_BORRADOR, FORMA_BORRADOR, PREGUNTA_MONTO,
 };
 
 use super::sujeto::{cifra_sin_simbolo, normalizar_sujeto, sujeto_en_frase, sujeto_inicial};
+use super::variante::contacto_de;
 
 /// [07AA-8] Garantía determinista del formato: si el texto generado no trae
 /// el cierre canónico, se agrega. [21AA-2] El cierre es un solo párrafo con
 /// teléfono y enlace (`CIERRE_BORRADOR`), así que basta con que aparezca el
 /// teléfono: el enlace va dentro. Solo se aplica al borrador de IA, nunca al
-/// texto manual de la dueña.
+/// texto manual de la dueña. [GW-22] En `Variantes` el cierre es solo la
+/// fórmula del teléfono del hilo (`semilla`).
 #[must_use]
-pub fn asegurar_contacto(texto: &str) -> String {
+pub fn asegurar_contacto(texto: &str, semilla: &str) -> String {
+    asegurar_contacto_con(texto, semilla, FORMA_BORRADOR)
+}
+
+/// La misma garantía con la forma explícita: los tests de los moldes clásicos
+/// la fijan a `Clasica` sin depender del interruptor global.
+pub(in crate::services::marketplace) fn asegurar_contacto_con(
+    texto: &str,
+    semilla: &str,
+    forma: FormaBorrador,
+) -> String {
     use std::fmt::Write as _;
     let mut t = texto.trim_end().to_string();
     if !t.contains(CONTACTO_TEL) {
-        let _ = write!(t, "\n{CIERRE_BORRADOR}");
+        let cierre = match forma {
+            FormaBorrador::Clasica => CIERRE_BORRADOR.to_string(),
+            FormaBorrador::Variantes => contacto_de(semilla).to_string(),
+        };
+        let _ = write!(t, "\n{cierre}");
     }
     t
 }
@@ -69,12 +86,26 @@ pub fn falta_precio(texto: &str, ficha: &PromptSeguro) -> bool {
     })
 }
 
-
 /// Garantía determinista de forma sobre el texto crudo de la IA. `ficha` es la
 /// que se le dio al modelo (si la hay): con precio conocido, el primer párrafo
-/// lo lleva siempre.
+/// lo lleva siempre. [GW-22] En `Variantes` el cuerpo lo escribe Rust entero
+/// (`forma_variante`): de la IA solo se reaprovecha un dato concreto.
 #[must_use]
-pub fn imponer_forma_borrador(ia: &str, ficha: Option<&PromptSeguro>) -> String {
+pub fn imponer_forma_borrador(ia: &str, ficha: Option<&PromptSeguro>, semilla: &str) -> String {
+    imponer_forma_borrador_con(ia, ficha, semilla, FORMA_BORRADOR)
+}
+
+/// Igual que `imponer_forma_borrador` con la forma explícita: los tests de los
+/// moldes clásicos no dependen del interruptor global.
+pub(in crate::services::marketplace) fn imponer_forma_borrador_con(
+    ia: &str,
+    ficha: Option<&PromptSeguro>,
+    semilla: &str,
+    forma: FormaBorrador,
+) -> String {
+    if forma == FormaBorrador::Variantes {
+        return super::forma_variante::cuerpo(ia, ficha, semilla);
+    }
     let apertura = ficha.and_then(apertura_de_ficha);
     let norm = formatear_parrafos(ia);
     let ps: Vec<String> = norm
@@ -83,7 +114,7 @@ pub fn imponer_forma_borrador(ia: &str, ficha: Option<&PromptSeguro>) -> String 
         .filter(|s| !s.is_empty())
         .collect();
     if ps.is_empty() {
-        return borrador_minimo(apertura.as_ref().map(|(_, m)| m.as_str()));
+        return borrador_minimo_con(apertura.as_ref().map(|(_, m)| m.as_str()), semilla, forma);
     }
     /* Ancla final: último párrafo con contacto o CTA (lo que la IA haya
      * puesto ahí se descarta igual; el final se reconstruye canónico). */
@@ -111,7 +142,7 @@ pub fn imponer_forma_borrador(ia: &str, ficha: Option<&PromptSeguro>) -> String 
         _ => p1,
     };
     if !p1_valido(&p1, apertura.is_some()) {
-        return borrador_minimo(apertura.as_ref().map(|(_, m)| m.as_str()));
+        return borrador_minimo_con(apertura.as_ref().map(|(_, m)| m.as_str()), semilla, forma);
     }
     /* Medios = párrafos entre P1 y el ancla; se conserva como máximo UNA
      * frase que sea dato útil (respuesta a pregunta concreta no cubierta). */
@@ -320,8 +351,23 @@ fn es_abreviatura(act: &str) -> bool {
 
 /// Mínimo servible cuando la IA devolvió basura: fallback + contacto + wa.
 /// [20AA-1] `apertura` es el molde con la cifra cuando hay ficha: el mínimo
-/// nunca cae al fallback si hay precio que dar.
-pub(in crate::services::marketplace) fn borrador_minimo(apertura: Option<&str>) -> String {
+/// nunca cae al fallback si hay precio que dar. [GW-22] En `Variantes` la
+/// apertura la compone `forma_variante`; aquí `apertura` llega ya armada.
+/// No hay variante pública sin `forma`: sus dos llamadores (`imponer` y
+/// `reserva`) pasan la suya, y el interruptor global lo lee `_con` solo si
+/// nadie la fija.
+fn borrador_minimo_con(
+    apertura: Option<&str>,
+    semilla: &str,
+    forma: FormaBorrador,
+) -> String {
+    if forma == FormaBorrador::Variantes {
+        let primera = format!(
+            "{}. {PREGUNTA_MONTO}",
+            apertura.unwrap_or(FALLBACK_BORRADOR).trim_end_matches('.')
+        );
+        return formatear_parrafos(&format!("{primera}\n\n{}", contacto_de(semilla)));
+    }
     formatear_parrafos(&format!(
         "{}\n\n{CIERRE_BORRADOR}",
         apertura.unwrap_or(FALLBACK_BORRADOR)
@@ -334,9 +380,21 @@ pub(in crate::services::marketplace) fn borrador_minimo(apertura: Option<&str>) 
 /// puede borrar el precio ya conocido — el 2026-10-20 la reserva del hilo de
 /// Kama Merú salió con el fallback y sin la cifra, con la ficha emparejada.
 #[must_use]
-pub fn borrador_de_reserva(ficha: Option<&PromptSeguro>) -> String {
+pub fn borrador_de_reserva(ficha: Option<&PromptSeguro>, semilla: &str) -> String {
+    borrador_de_reserva_con(ficha, semilla, FORMA_BORRADOR)
+}
+
+/// Igual que `borrador_de_reserva` con la forma explícita (tests de la clásica).
+pub(in crate::services::marketplace) fn borrador_de_reserva_con(
+    ficha: Option<&PromptSeguro>,
+    semilla: &str,
+    forma: FormaBorrador,
+) -> String {
+    if forma == FormaBorrador::Variantes {
+        return super::forma_variante::cuerpo("", ficha, semilla);
+    }
     let apertura = ficha.and_then(apertura_de_ficha);
-    borrador_minimo(apertura.as_ref().map(|(_, m)| m.as_str()))
+    borrador_minimo_con(apertura.as_ref().map(|(_, m)| m.as_str()), semilla, forma)
 }
 
 /// [28AD-1] true si el estado saca al inmueble del mercado: su borrador no
@@ -359,8 +417,12 @@ pub fn formatear_parrafos(texto: &str) -> String {
     /* [21AA-2] Una sola marca: el cierre va en su propio párrafo.
      * [GW-15] La marca es el arranque del cierre, no el cierre entero: así
      * también separa el cierre con enlace que siguen trayendo la caché y los
-     * hilos viejos. */
-    let con_wa = partir_pegado(&plano, ARRANQUE_CIERRE);
+     * hilos viejos. [GW-22] Las tres fórmulas de teléfono de `Variantes`
+     * también abren párrafo propio. */
+    let mut con_wa = partir_pegado(&plano, ARRANQUE_CIERRE);
+    for contacto in CONTACTOS_VARIANTE {
+        con_wa = partir_pegado(&con_wa, contacto);
+    }
     let mut parrafos: Vec<String> = Vec::new();
     let mut actual = String::new();
     for linea in con_wa.lines() {
