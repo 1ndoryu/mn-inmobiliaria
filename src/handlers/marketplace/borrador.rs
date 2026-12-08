@@ -41,11 +41,12 @@ fn hit_sin_precio(
 fn reserva_con_precio(
     gen: std::sync::Arc<crate::services::marketplace::Generado>,
     seguro: Option<&crate::services::marketplace::PromptSeguro>,
+    semilla: &str,
 ) -> std::sync::Arc<crate::services::marketplace::Generado> {
     match seguro {
         Some(f) if gen.fuente == "reserva" && falta_precio(&gen.texto, f) => {
             std::sync::Arc::new(crate::services::marketplace::Generado {
-                texto: borrador_de_reserva(Some(f)),
+                texto: borrador_de_reserva(Some(f), semilla),
                 fuente: gen.fuente.clone(),
                 coste: gen.coste,
             })
@@ -184,7 +185,7 @@ pub async fn borrador(
             generar_borrador(&r, seguro.as_ref(), &state.pool)
         })
         .await;
-    let gen = reserva_con_precio(gen, seguro.as_ref());
+    let gen = reserva_con_precio(gen, seguro.as_ref(), r.thread_id.trim());
     /* `u128` sin cast: `serde_json` no lo representa; si algún día no
      * cupiera en `u64`, se satura en vez de envolver. */
     let latencia_ms = u64::try_from(inicio.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -391,11 +392,19 @@ pub(super) fn con_saludo(cuerpo: &str, nombre: Option<&str>, franja: &str) -> St
 /// [11AA] Lo que recibe la dueña: el cuerpo cacheado con el saludo de este
 /// hilo y la franja de la hora actual. Quita antes cualquier saludo que traiga
 /// (filas viejas lo llevaban). Las continuaciones nunca llevan saludo.
+/// [GW-22] En `Variantes` el saludo sale del hilo (`variante::saludo_de`, una
+/// de cuatro formas, una es ninguna) y nunca lleva el nombre del comprador.
 pub(super) fn servir_cuerpo(cuerpo: &str, r: &BorradorRequest) -> String {
+    use crate::services::marketplace::{con_saludo_variante, quitar_saludo_variante, FormaBorrador};
     if continuacion::es_continuacion(&r.excerpt.texto) {
         return cuerpo.to_string();
     }
-    let nombre = nombre_de_thread(r.thread_id.trim());
+    let semilla = r.thread_id.trim();
+    if crate::services::marketplace::FORMA_BORRADOR == FormaBorrador::Variantes {
+        let limpio = quitar_saludo_variante(cuerpo);
+        return con_saludo_variante(&limpio, semilla, franja_actual());
+    }
+    let nombre = nombre_de_thread(semilla);
     let sin_saludo = crate::services::marketplace::quitar_saludo(cuerpo, nombre.as_deref());
     con_saludo(&sin_saludo, nombre.as_deref(), franja_actual())
 }
@@ -441,8 +450,28 @@ pub(super) fn sistema_borrador(
     datos: &str,
     ya_dicho: &str,
 ) -> String {
-    use crate::services::marketplace::CIERRE_BORRADOR;
+    use crate::services::marketplace::{FormaBorrador, CIERRE_BORRADOR, FORMA_BORRADOR};
     let tono = crate::services::marketplace::continuacion::tono_de(r);
+    /* [GW-22] El molde entero lo pone Rust (`forma_variante`): a la IA solo se
+     * le pide, y solo si el comprador preguntó algo concreto, el dato. Pedirle
+     * más frases es lo que producía mensajes idénticos en todos los hilos. */
+    if FORMA_BORRADOR == FormaBorrador::Variantes {
+        return format!(
+            "Eres el asistente de MN Inmobiliaria respondiendo en Marketplace. \
+             Tono {tono}, muy breve. Datos del inmueble: {datos}. Aviso en \
+             Facebook: {aviso}. La conversación trae marcas: `Cliente:` es el \
+             comprador, `Dueña:` es la dueña. \
+             1) Si el Cliente pide un dato concreto (baños, habitaciones, m2, \
+             ubicación), responde SOLO esa frase, máximo 140 caracteres, sin \
+             preguntas y sin signos ? ni ¿. Si pide la ubicación, la frase es \
+             «El inmueble se ubica en <dirección o zona exacta de los datos>.» \
+             2) En cualquier otro caso responde exactamente: NADA. \
+             No escribas saludos, ni el nombre de nadie, ni el precio, ni el \
+             teléfono, ni ofertas de fotos ni visitas: el sistema arma el \
+             mensaje completo y esos datos ya van dentro. \
+             Ya le dijiste (no lo repitas): {ya_dicho}"
+        );
+    }
     /* [07AA-10] Saludo primero y por su nombre: el hilo trae `nombre|aviso`.
      * El precio según operación ([08AA-25]: un alquiler presentado como
      * venta rompe la confianza — testigo Townhouse Arivana, hilo cristo);
@@ -581,7 +610,7 @@ pub(super) async fn generar_borrador(
             } else {
                 /* [20AA-1] La reserva pasa por la forma canónica: con la ficha
                  * en `datos`, un relay caído no puede llevarse el precio. */
-                crate::services::marketplace::borrador_de_reserva(seguro)
+                crate::services::marketplace::borrador_de_reserva(seguro, r.thread_id.trim())
             };
             return Generado {
                 texto,
@@ -601,15 +630,22 @@ pub(super) async fn generar_borrador(
     /* [11AA] La caché guarda solo el cuerpo: si la IA escribió igual un saludo,
      * se quita aquí (`servir_cuerpo` lo añade de nuevo, con el nombre del hilo). */
     let nombre = nombre_de_thread(r.thread_id.trim());
-    let sin_saludo = crate::services::marketplace::quitar_saludo(&texto, nombre.as_deref());
+    let semilla = r.thread_id.trim();
     let texto = if cont {
-        continuacion::dar_forma_continuacion(&sin_saludo)
+        continuacion::dar_forma_continuacion(
+            &crate::services::marketplace::quitar_saludo(&texto, nombre.as_deref()),
+        )
     } else {
+        /* [GW-22] `asegurar_contacto` y `imponer_forma_borrador` ya saben
+         * elegir la forma; el saludo de variante lo quita `servir_cuerpo`. */
+        let limpio = crate::services::marketplace::quitar_saludo_variante(&texto);
         formatear_parrafos(&crate::services::marketplace::asegurar_contacto(
             &crate::services::marketplace::imponer_forma_borrador(
-                &formatear_parrafos(&sin_saludo),
+                &formatear_parrafos(&limpio),
                 seguro,
+                semilla,
             ),
+            semilla,
         ))
     };
     Generado {

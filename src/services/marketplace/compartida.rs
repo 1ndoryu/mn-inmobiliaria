@@ -30,9 +30,14 @@ pub struct ClaveCompartida<'a> {
 /// borrador; cada forma anterior (v2, dos líneas; v3, con «Somos
 /// inmobiliaria») queda huérfana sin subir la versión. [GW-15] v5: fuera el
 /// enlace de WhatsApp del cierre, y las v4 lo llevan horneado.
+/// [GW-22] v6: el cierre cambia con `FORMA_BORRADOR`, y su etiqueta entra en
+/// la clave para que un v5 (cierre clásico) no se sirva bajo `Variantes`.
 #[must_use]
 pub fn mensaje_clave_de(textos: &[&str]) -> String {
-    let mut canon = String::from("v5\n");
+    let mut canon = format!(
+        "v6\n{}\n",
+        crate::services::marketplace::FORMA_BORRADOR.etiqueta()
+    );
     for (i, texto) in textos.iter().enumerate() {
         if i > 0 {
             canon.push('\n');

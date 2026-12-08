@@ -13,7 +13,7 @@
  * si el líder cae degrada a fallback igual que antes (fail-open).
  * Se re-exporta desde `marketplace.rs` para no mover sus 4 usos externos. */
 
-use super::{asegurar_contacto, Coste, FALLBACK_BORRADOR};
+use super::{borrador_de_reserva, Coste};
 
 /// Generación compartible en vuelo: texto + fuente (`ia`, nunca `reserva` —
 /// el fallback no entra al vuelo: cada miss reintenta la IA) + coste de la
@@ -98,7 +98,7 @@ impl Singleflight {
         if let Some(mut rx) = seguidor {
             rx.recv().await.unwrap_or_else(|| {
                 std::sync::Arc::new(Generado {
-                    texto: asegurar_contacto(FALLBACK_BORRADOR),
+                    texto: borrador_de_reserva(None, ""),
                     fuente: "reserva".to_string(),
                     coste: Coste::default(),
                 })

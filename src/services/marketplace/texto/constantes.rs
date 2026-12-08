@@ -53,6 +53,50 @@ pub const CIERRE_AVISO_CON_ALTERNATIVA: &str =
 /// termine igual que el cierre vigente.
 pub const ARRANQUE_CIERRE: &str = "Puede llamarnos al";
 
+/* [GW-22] Wording del borrador de apertura. Decisión de ella 2026-12-08:
+ * Facebook la baneó por mensajes idénticos («el mismo texto 40 veces»), así
+ * que el borrador deja de nombrar al comprador y al inmueble, siempre pregunta
+ * el monto y cambia la fórmula del teléfono. `Clasica` es el wording de
+ * GW-19/GW-20 tal cual estaba: cambiar la constante de abajo lo devuelve sin
+ * tocar nada más (las llaves de caché llevan la etiqueta, así que el cambio
+ * tampoco sirve filas viejas). */
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormaBorrador {
+    /// Nombre del hilo en el saludo, sujeto con artículo y cierre «Puede
+    /// llamarnos al …».
+    Clasica,
+    /// Sin nombres, pregunta el monto y contacto en tres fórmulas.
+    Variantes,
+}
+
+impl FormaBorrador {
+    /// Etiqueta que entra en las llaves de caché (`clave_cache_hilo` y
+    /// `mensaje_clave_de`): cambiar de forma las invalida solo.
+    #[must_use]
+    pub const fn etiqueta(self) -> &'static str {
+        match self {
+            Self::Clasica => "clasica",
+            Self::Variantes => "variantes",
+        }
+    }
+}
+
+/// Interruptor del wording: `Variantes` (GW-22) o `Clasica` (lo anterior).
+pub const FORMA_BORRADOR: FormaBorrador = FormaBorrador::Variantes;
+
+/// [GW-22] La pregunta que lleva SIEMPRE el borrador de apertura: saber el
+/// monto del comprador abre la conversación y no repite el mismo párrafo que
+/// los otros hilos.
+pub const PREGUNTA_MONTO: &str = "¿Hasta qué monto está buscando?";
+
+/// [GW-22] Las tres formas de dar el teléfono. Siempre el número; rota por
+/// hilo (`variante::contacto_de`) para no copiar el mismo bloque en todos.
+pub const CONTACTOS_VARIANTE: [&str; 3] = [
+    "Mi número 04249208855",
+    "Te dejo mi número 04249208855",
+    "Puede llamar o escribir al whatsapp al 04249208855",
+];
+
 /// [09AA-2] Invitación canónica del final; [21AA-2] ya NO se emite (ella la
 /// quitó el 2026-10-21: el mensaje va apertura + cierre). Se conserva para
 /// reconocer el eco propio y las filas de caché viejas que aún la traen.

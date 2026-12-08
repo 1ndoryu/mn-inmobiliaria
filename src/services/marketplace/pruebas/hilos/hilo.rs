@@ -344,13 +344,14 @@ fn precio_del_aviso_extrae_moneda_antes_o_despues() {
 
 #[test]
 fn asegurar_contacto_agrega_lo_que_falta_y_respeta_lo_presente() {
-    let sin_nada = asegurar_contacto("Casa en Riberas.\nSí, aceptamos visita.");
+    /* [GW-22] Se fija la forma clásica: el test comprueba ese cierre. */
+    let sin_nada = asegurar_contacto_con("Casa en Riberas.\nSí, aceptamos visita.", "", FormaBorrador::Clasica);
     assert!(sin_nada.contains(CONTACTO_TEL));
     assert!(sin_nada.ends_with(CIERRE_BORRADOR));
     /* [GW-19] El cierre que se añade vuelve a llevar el enlace de WhatsApp. */
     assert!(sin_nada.contains(CONTACTO_WA));
     /* [21AA-2] Con el cierre ya presente no se añade otra copia. */
-    let completo = asegurar_contacto(&format!("Casa.\n{CIERRE_BORRADOR}"));
+    let completo = asegurar_contacto_con(&format!("Casa.\n{CIERRE_BORRADOR}"), "", FormaBorrador::Clasica);
     assert_eq!(completo.matches(CONTACTO_TEL).count(), 1);
     assert_eq!(completo.matches(CONTACTO_WA).count(), 1);
 }

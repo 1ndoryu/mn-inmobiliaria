@@ -28,6 +28,9 @@ pub use self::hilo::titulo::*;
 pub use self::perfil::*;
 pub use self::texto::constantes::*;
 pub use self::texto::forma::*;
+/* [GW-22] Saludo y fórmula de teléfono de `Variantes`: los usa
+ * `servir_cuerpo` del handler, igual que `con_saludo`/`quitar_saludo`. */
+pub use self::texto::variante::*;
 pub use hilo::*;
 
 /* [08AA-7] Singleflight vive en su dominio (`marketplace/vuelo.rs`); se

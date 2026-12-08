@@ -12,9 +12,10 @@
   sujeto con artículo («La casa en Las Orquídeas») en los disponibles, cerrando con el enlace de
   WhatsApp y sin invitación (GW-19); el aviso de un solo bloque de GW-20 («El inmueble por el
   momento no está disponible, pero tenemos más opciones…», sin alternativa concreta y sin
-  retoque de la IA); y el espejo de `marketplace_id` tomado de la cuenta principal (GW-17).
-  Hecho cuando prod tenga esa imagen y un borrador real de un vendido cumpla GW-20 y el panel de
-  sync no ofrezca reemplazar ningún vínculo bueno.
+  retoque de la IA); el espejo de `marketplace_id` tomado de la cuenta principal (GW-17); y la
+  forma `Variantes` de GW-22 (sin nombres, con la pregunta del monto y el teléfono variable).
+  Hecho cuando prod tenga esa imagen, un borrador real de un vendido cumpla GW-20, un disponible
+  salga en la forma de GW-22 y el panel de sync no ofrezca reemplazar ningún vínculo bueno.
 - [ ] `30AA-18` — **Publicar la v0 (fotos originales) en las 26 fichas.** El export ya la
   sirve (grupo 0 con las 314 originales y su texto propio, distinto del de la v1, generado el
   2026-11-18) y el modal tiene su pestaña «Originales». Hecho cuando las 26 estén publicadas en

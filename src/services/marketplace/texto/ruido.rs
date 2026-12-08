@@ -1,6 +1,6 @@
 use super::super::{
     CIERRE_AVISO_CON_ALTERNATIVA, CIERRE_BORRADOR, CIERRE_BORRADOR_CON_INVITACION, CIERRE_BORRADOR_SIN_CTA,
-    CONTACTO_TEL, CONTACTO_WA, CTA_FIJO,
+    CONTACTO_TEL, CONTACTO_WA, CONTACTOS_VARIANTE, CTA_FIJO,
 };
 use super::excerpt::{es_etiqueta, sin_tilde_min};
 
@@ -186,6 +186,9 @@ const CIERRE_VIEJO: &str = "Somos inmobiliaria,";
 /// inmobiliaria», el que llevaba la invitación y el recortado, que se
 /// emitieron hasta el 2026-11-28): igualdad exacta o el arranque conocido; el
 /// cliente nunca escribe estas líneas tal cual.
+/// [GW-22] También las tres fórmulas de teléfono de `CONTACTOS_VARIANTE`, que
+/// son el cierre actual: sin ellas, el eco del borrador entraba como mensaje
+/// del cliente y la IA lo volvía a leer como pregunta.
 fn es_cierre_propio(linea: &str) -> bool {
     let cuerpo = linea.trim();
     if cuerpo == CTA_FIJO
@@ -195,6 +198,7 @@ fn es_cierre_propio(linea: &str) -> bool {
         || cuerpo == CIERRE_BORRADOR_SIN_CTA
         || cuerpo == CIERRE_AVISO_CON_ALTERNATIVA
         || cuerpo.starts_with(CIERRE_VIEJO)
+        || CONTACTOS_VARIANTE.contains(&cuerpo)
     {
         return true;
     }

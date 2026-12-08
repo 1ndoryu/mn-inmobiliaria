@@ -24,9 +24,15 @@ use crate::services::marketplace::{
 /// filas v5 traen el cierre recortado.
 /// [GW-19] v7: el cierre de los disponibles vuelve a llevar el enlace de
 /// WhatsApp y sale la invitación; las filas v6 traen el cierre anterior.
+/// [GW-22] v8: el wording de `Variantes` (sin nombres, con la pregunta del
+/// monto y la fórmula de teléfono por hilo). La etiqueta de `FORMA_BORRADOR`
+/// entra en la llave, así cambiar el interruptor no sirve filas de la otra forma.
 #[must_use]
 pub fn clave_cache_hilo(firma: &str) -> String {
-    sha_hex(&format!("v7\n{firma}"))
+    sha_hex(&format!(
+        "v8\n{}\n{firma}",
+        crate::services::marketplace::FORMA_BORRADOR.etiqueta()
+    ))
 }
 
 /* [03AA-3 M4] Caché de respuestas (`mp_respuestas_cache`): la clave es
