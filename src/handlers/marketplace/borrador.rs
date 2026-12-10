@@ -247,6 +247,7 @@ fn respuesta_hit(texto: String, corregida: bool, conocido: bool, firma_version: 
 /// sin BD ni IA. Antes buscaba un parecido y lo nombraba; desde el 2026-12-02
 /// el aviso solo pregunta el monto y ofrece mandar las opciones, así que ya
 /// no hay consulta que pueda fallar ni ficha que envejezca.
+/// [GW-23] El adverbio y la frase de las opciones se eligen por hilo.
 pub(super) fn respuesta_no_disponible(
     r: &BorradorRequest,
     conocido: bool,
@@ -256,7 +257,7 @@ pub(super) fn respuesta_no_disponible(
      * libertad que le queda al modelo es cambiar el orden, que es justo lo que
      * empeora. Medido el 2026-11-28 sobre la base de la 89: el retoque no
      * mejoraba ningún aviso, reordenaba dos de cuatro y costaba 4–12 s. */
-    let texto = borrador_no_disponible();
+    let texto = borrador_no_disponible(r.thread_id.trim());
     BorradorResponse {
         borrador: servir_cuerpo(&texto, r),
         fuente: "no-disponible".to_string(),

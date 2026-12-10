@@ -297,37 +297,70 @@ fn no_disponible_solo_los_tres_estados() {
     }
 }
 
-/// [GW-20] El aviso de un inmueble que ya no está: un solo texto, sin
-/// alternativa concreta, sin enlace y sin teléfono. Cierra ofreciendo mandar
-/// las opciones y preguntando el monto (decisión de ella 2026-12-02).
+/// [GW-23] El aviso de un inmueble que ya no está: núcleo fijo (no se puede
+/// visitar + pregunta del monto) y solo dos piezas variables por hilo
+/// (decisión de ella 2026-12-10: variación pequeña para no parecer spam).
 #[test]
-fn no_disponible_es_uno_solo_y_pregunta_el_monto() {
-    let r = borrador_no_disponible();
-    assert_eq!(r, AVISO_NO_DISPONIBLE);
-    assert!(r.starts_with("El inmueble por el momento no está disponible,"), "{r}");
-    assert!(r.contains("tenemos más opciones"), "{r}");
-    assert!(r.contains("hasta qué monto estás buscando"), "{r}");
-    assert!(r.contains("a tu whatsapp"), "{r}");
-    /* Sin cifras, sin nombres y sin enlaces: nada que envejezca ni que suene
-     * a ficha. */
-    assert!(!r.contains('$'), "{r}");
-    assert!(!r.contains("http"), "{r}");
-    assert!(!r.contains(CONTACTO_TEL), "{r}");
-    assert!(!r.contains(CONTACTO_WA), "{r}");
-    /* Tuteo, como el resto de los borradores: el «usted» salió el 2026-12-02. */
-    for usted in [" se la ", " su whatsapp", " comenta hasta", " le "] {
-        assert!(!r.contains(usted), "«{usted}» en {r}");
+fn no_disponible_varia_poco_y_nunca_da_el_telefono() {
+    let mut adverbios = std::collections::BTreeSet::new();
+    let mut opciones = std::collections::BTreeSet::new();
+    for i in 0..200 {
+        let r = borrador_no_disponible(&format!("hilo-{i}"));
+        /* Lo que no cambia nunca: el núcleo y la pregunta, al final. */
+        assert!(r.contains(AVISO_SIN_VER), "{r}");
+        assert!(r.trim_end().ends_with(PREGUNTA_MONTO), "{r}");
+        /* Sin cifras, sin enlaces y sin teléfono: el aviso no pide contacto. */
+        assert!(!r.contains('$'), "{r}");
+        assert!(!r.contains("http"), "{r}");
+        assert!(!r.contains(CONTACTO_TEL), "{r}");
+        assert!(!r.contains(CONTACTO_WA), "{r}");
+        assert!(!r.contains("whatsapp"), "{r}");
+        /* Tuteo, como el resto de los borradores. */
+        for usted in [" se la ", " su whatsapp", " comenta hasta", " le "] {
+            assert!(!r.contains(usted), "«{usted}» en {r}");
+        }
+        let adverbio = AVISO_ADVERBIOS
+            .iter()
+            .find(|a| r.starts_with(&format!("{a} ")))
+            .unwrap_or_else(|| panic!("sin adverbio conocido: {r}"));
+        adverbios.insert(*adverbio);
+        let opcion = AVISO_OPCIONES
+            .iter()
+            .find(|o| r.contains(**o))
+            .unwrap_or_else(|| panic!("sin frase de opciones: {r}"));
+        opciones.insert(*opcion);
     }
+    /* Las dos piezas variables salen de verdad: si no, no hay variación. */
+    assert_eq!(adverbios.len(), AVISO_ADVERBIOS.len(), "{adverbios:?}");
+    assert_eq!(opciones.len(), AVISO_OPCIONES.len(), "{opciones:?}");
 }
 
 /// [GW-16] El estado no se nombra: vendido, alquilado y reservado dicen lo mismo.
 #[test]
 fn no_disponible_no_nombra_el_estado() {
-    for (estado, prohibido) in [("vendido", "vendid"), ("alquilado", "alquilad"), ("reservado", "reservad")] {
-        let r = borrador_no_disponible();
-        assert!(r.contains("por el momento no está disponible"), "{estado}");
-        assert!(!r.contains(prohibido), "«{estado}» no debe salir: {r}");
+    for estado in ["vendido", "alquilado", "reservado"] {
+        for i in 0..20 {
+            let r = borrador_no_disponible(&format!("hilo-{i}"));
+            for prohibido in ["vendid", "alquilad", "reservad"] {
+                assert!(!r.contains(prohibido), "«{prohibido}» no debe salir ({estado}): {r}");
+            }
+        }
     }
+}
+
+/// [GW-23] El eco del aviso en el hilo se reconoce por su núcleo, no por
+/// igualdad: si no, volvería a entrar como mensaje del cliente.
+#[test]
+fn el_eco_del_aviso_se_reconoce_en_todas_sus_formas() {
+    for i in 0..20 {
+        let r = borrador_no_disponible(&format!("hilo-{i}"));
+        assert!(es_aviso_propio(&r), "{r}");
+        /* Con el saludo delante, como lo sirve `servir_cuerpo`. */
+        assert!(es_aviso_propio(&format!("Hola, buenas tardes, {r}")), "{r}");
+    }
+    /* Un mensaje del cliente que solo pregunta el monto no es nuestro aviso. */
+    assert!(!es_aviso_propio("Hola, ¿hasta qué monto está buscando?"));
+    assert!(!es_aviso_propio("¿Sigue disponible?"));
 }
 
 /// [GW-16] El sujeto de la apertura lleva artículo y el tipo completo. El

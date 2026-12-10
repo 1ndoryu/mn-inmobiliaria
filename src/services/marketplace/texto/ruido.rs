@@ -1,7 +1,8 @@
 use super::super::{
     CIERRE_AVISO_CON_ALTERNATIVA, CIERRE_BORRADOR, CIERRE_BORRADOR_CON_INVITACION, CIERRE_BORRADOR_SIN_CTA,
-    CONTACTO_TEL, CONTACTO_WA, CONTACTOS_VARIANTE, CTA_FIJO,
+    CONTACTO_TEL, CONTACTO_WA, CONTACTOS_VARIANTE, CTA_FIJO, AVISO_NO_DISPONIBLE_ANTERIOR,
 };
+use super::aviso::es_aviso_propio;
 use super::excerpt::{es_etiqueta, sin_tilde_min};
 
 /* [08AA-29] Ruido por CONTENIDO (no por prefijo): el aviso de
@@ -197,6 +198,10 @@ fn es_cierre_propio(linea: &str) -> bool {
         || cuerpo == CIERRE_BORRADOR_CON_INVITACION
         || cuerpo == CIERRE_BORRADOR_SIN_CTA
         || cuerpo == CIERRE_AVISO_CON_ALTERNATIVA
+        || cuerpo == AVISO_NO_DISPONIBLE_ANTERIOR
+        /* [GW-23] El aviso nuevo cambia adverbio y opciones por hilo: se
+         * reconoce por su núcleo fijo, no por igualdad exacta. */
+        || es_aviso_propio(cuerpo)
         || cuerpo.starts_with(CIERRE_VIEJO)
         || CONTACTOS_VARIANTE.contains(&cuerpo)
     {

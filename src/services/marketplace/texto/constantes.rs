@@ -33,12 +33,25 @@ pub const CIERRE_BORRADOR_CON_INVITACION: &str = "Puede llamarnos al 04249208855
 /// (sin enlace ni invitación). Ya no se escribe; se reconoce.
 pub const CIERRE_BORRADOR_SIN_CTA: &str = "Puede llamarnos al 04249208855 para cualquier consulta, o escribirnos al whatsapp.";
 
-/// [GW-20] Aviso de un inmueble que ya no está disponible, en UN solo bloque
-/// (decisión de ella 2026-12-02): sin nombrar ninguna alternativa concreta,
-/// pregunta el monto y ofrece mandar las opciones por el hilo o al whatsapp.
-/// Tuteo, como el resto de los borradores. Sin teléfono ni enlace: el
-/// comprador ya está en el hilo.
-pub const AVISO_NO_DISPONIBLE: &str = "El inmueble por el momento no está disponible, pero tenemos más opciones: dime hasta qué monto estás buscando y te las envío por aquí o a tu whatsapp.";
+/* [GW-23] Aviso de un inmueble que ya no está disponible. Decisión de ella
+ * 2026-12-10: más corto, sin teléfono y con variación pequeña para que no se
+ * detecte como spam. Fijo: «no está disponible para verse» y la pregunta del
+ * monto. Variable por hilo: el adverbio, la frase de las opciones y el saludo
+ * (el de `variante::saludo_de`). */
+
+/// Lo que no cambia del aviso: el comprador no puede ir a verlo.
+pub const AVISO_SIN_VER: &str = "este inmueble no está disponible para verse";
+
+/// Cómo se dice que es ahora mismo: dos formas, nada más.
+pub const AVISO_ADVERBIOS: [&str; 2] = ["ahorita", "por el momento"];
+
+/// La oferta de alternativas, sin prometer nada concreto.
+pub const AVISO_OPCIONES: [&str; 2] = ["Tengo otras opciones", "Hay otras opciones"];
+
+/// [GW-20] El aviso anterior (2026-12-02), de un solo bloque y con teléfono
+/// implícito. Ya no se escribe: sirve para reconocer su eco en los hilos y las
+/// filas de caché que aún lo traen.
+pub const AVISO_NO_DISPONIBLE_ANTERIOR: &str = "El inmueble por el momento no está disponible, pero tenemos más opciones: dime hasta qué monto estás buscando y te las envío por aquí o a tu whatsapp.";
 
 /// [GW-19] Cierre del aviso «no disponible» que se emitió entre el 2026-11-28
 /// y el 2026-12-02, cuando el aviso proponía una alternativa concreta. Ya no

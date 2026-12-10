@@ -13,7 +13,7 @@
 
 use crate::services::marketplace::sha_hex;
 
-use super::constantes::CONTACTOS_VARIANTE;
+use super::constantes::{AVISO_ADVERBIOS, AVISO_OPCIONES, CONTACTOS_VARIANTE};
 
 /// Saludos posibles; la variante 0 es «sin saludo». La franja de la hora de
 /// Venezuela entra en las dos últimas: mandar «buenos días» de noche sería un
@@ -33,6 +33,18 @@ fn indice(semilla: &str, sal: &str, modulo: usize) -> usize {
 #[must_use]
 pub fn contacto_de(semilla: &str) -> &'static str {
     CONTACTOS_VARIANTE[indice(semilla, "contacto", CONTACTOS_VARIANTE.len())]
+}
+
+/// [GW-23] Cómo se dice «ahora mismo» en el aviso de no disponible.
+#[must_use]
+pub fn aviso_adverbio_de(semilla: &str) -> &'static str {
+    AVISO_ADVERBIOS[indice(semilla, "aviso-adverbio", AVISO_ADVERBIOS.len())]
+}
+
+/// [GW-23] La frase de las alternativas del aviso.
+#[must_use]
+pub fn aviso_opciones_de(semilla: &str) -> &'static str {
+    AVISO_OPCIONES[indice(semilla, "aviso-opciones", AVISO_OPCIONES.len())]
 }
 
 /// Prefijo del saludo con su separador final (`"Hola, "`, `"buenos días, "`),
