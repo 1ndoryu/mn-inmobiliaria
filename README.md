@@ -136,7 +136,7 @@ La estructura es idéntica en cada rama. Solo cambia el contenido específico de
 
 ## Base de datos por rama
 
-Cada rama usa su propia base de datos: `<base>_<rama>`. `main` usa la base de `DATABASE_URL`. Los comandos `node scripts/run-with-db.mjs ...` eligen la base de la rama actual (`scripts/branch-db.mjs`).
+Cada rama usa su propia base de datos: `<base>_<rama>`. `main` usa la base de `DATABASE_URL`. Los comandos `sentinela cargo ...` eligen la base de la rama actual (`scripts/branch-db.mjs`).
 
 Consecuencia: los tokens que emite MN para el laboratorio (`opencode-propio-dev`) están en la base de `main`. Una rama nueva empieza sin ellos, y el laboratorio recibe 401 y aparece como «no conectado» ([13AA-8]).
 
