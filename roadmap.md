@@ -57,10 +57,12 @@
   `must_use_candidate`…), no defectos. Hecho cuando la lista quede vacía y el gate pueda correr
   clippy como etapa.
 
+- [ ] `16CA-1` — **Bajar a cero los 380 hallazgos de `sentinela check --all`.** Plan: `../Agente/planes/plan-hallazgos-productos-2026-12-16.md` (ola 5). Bloques en orden: seguridad (54), async/red/BD (109), estructura (144), CSS (49), front (22). Hecho cuando `sentinela check --all` da 0, la compilación o el type-check pasan y las pruebas de lo tocado están en verde. · prioridad: media · urgencia: normal
+
 ## Bloqueos
 
 - Ninguno.
 
 ## Planes activos
 
-- Ninguno.
+- `../Agente/planes/plan-hallazgos-productos-2026-12-16.md` — `16CA-1` — bajar a cero los hallazgos del gate; ola 5.
