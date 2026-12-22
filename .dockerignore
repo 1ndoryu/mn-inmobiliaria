@@ -1,0 +1,10 @@
+target/
+glory-rs/target/
+frontend/node_modules/
+frontend/dist/
+Agente/
+.env
+.env.*
+*.log
+.claude/
+tmp/
