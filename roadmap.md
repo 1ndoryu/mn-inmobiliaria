@@ -4,11 +4,7 @@
 
 ## Siguiente bloque
 
-- [ ] `MN-CI-1` — **Piloto Pista 2 (`Sengi Basic` → `GHCR` → `coolify-manager --image`).** Workflow
-  `.github/workflows/build-image.yml`, `.dockerignore` y caché BuildKit en `Dockerfile.rust`
-  para compilar en `sengi-basic-4-ubuntu-2404`, publicar en `ghcr.io/1ndoryu/mn-inmobiliaria`
-  y desplegar sin compilar en la 66. Hecho cuando `inmobiliaria` corra la imagen GHCR con
-  `coolify-manager health` verde y tiempos registrados en `sentinela`.
+- Ninguno.
 
 ## Pendientes
 
