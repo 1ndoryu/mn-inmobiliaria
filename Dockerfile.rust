@@ -13,7 +13,8 @@
 FROM node:20-bookworm-slim AS front
 WORKDIR /front
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci --ignore-scripts --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --ignore-scripts --no-audit --no-fund
 COPY frontend/ ./
 ARG VITE_API_URL=https://mn-inmobiliaria.com
 ENV VITE_API_URL=${VITE_API_URL}
@@ -34,7 +35,12 @@ RUN git clone "${GLORY_AGENT_URL}" /src/glory-agent \
     && git -C /src/glory-agent checkout --detach "${GLORY_AGENT_REF}"
 # Las macros sqlx validan contra `.sqlx/` (caché offline): el build no tiene BD.
 ENV SQLX_OFFLINE=true
-RUN cargo build --release --bin glory-backend
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    --mount=type=cache,target=/src/mn-inmobiliaria/target \
+    cargo build --release --bin glory-backend \
+    && mkdir -p /binaries \
+    && cp /src/mn-inmobiliaria/target/release/glory-backend /binaries/glory-backend
 
 # ---------- Etapa 3: runtime ----------
 FROM debian:bookworm-slim
@@ -42,7 +48,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl tzdata \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY --from=back /src/mn-inmobiliaria/target/release/glory-backend /app/glory-backend
+COPY --from=back /binaries/glory-backend /app/glory-backend
 COPY --from=front /front/dist /app/dist
 RUN mkdir -p /app/uploads
 ENV HOST=0.0.0.0 \
